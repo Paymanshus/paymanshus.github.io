@@ -20,7 +20,7 @@ function arenaAllowed() {
 let arenaModule: Promise<typeof import('./arena/Arena')> | null = null;
 const loadArena = () => (arenaModule ??= import('./arena/Arena'));
 
-export default function HeroSection() {
+export default function HeroSection({ arena = false }: { arena?: boolean }) {
   const gridRef = useRef<HorizonGridHandle>(null);
   const arenaRef = useRef<ArenaHandle | null>(null);
   const launching = useRef(false);
@@ -174,6 +174,31 @@ export default function HeroSection() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.7 }}
           >
+            {arena ? (
+              <div className="flex flex-wrap items-center gap-6">
+                {canLaunch ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void launch()}
+                      className="group relative overflow-hidden border border-brand-red/50 px-6 py-3 font-mono text-sm uppercase tracking-widest transition-colors duration-300 hover:border-brand-red"
+                    >
+                      <div className="absolute inset-0 translate-y-full bg-brand-red/10 transition-transform duration-300 ease-out group-hover:translate-y-0" />
+                      <span className="relative z-10 flex items-center gap-2">
+                        <span className="text-brand-red">&gt;</span> Play Grid Arena
+                      </span>
+                    </button>
+                    <span className="font-mono text-xs uppercase tracking-[0.24em] text-text-secondary/80">
+                      or press P · Esc for controls
+                    </span>
+                  </>
+                ) : (
+                  <p className="font-mono text-xs uppercase tracking-[0.24em] text-text-secondary">
+                    Grid Arena needs a keyboard and a bigger screen. Open this link on a laptop.
+                  </p>
+                )}
+              </div>
+            ) : (
             <div className="flex flex-wrap items-center gap-6">
               <Link
                 href="/experience"
@@ -194,6 +219,7 @@ export default function HeroSection() {
                 Read Thoughts
               </Link>
             </div>
+            )}
           </motion.div>
         </div>
       </div>

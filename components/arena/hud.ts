@@ -4,6 +4,7 @@
  */
 
 import type { WeaponId } from './content';
+import { SETTING_RANGES, type ArenaSettings } from './settings';
 
 export type Hud = ReturnType<typeof createHud>;
 
@@ -24,12 +25,29 @@ export function createHud(root: HTMLElement) {
   <div class="arena-br"><b data-k="weapon">Blaster</b><div class="arena-bar arena-timer"><i data-k="wBar"></i></div></div>
   <div class="arena-feed" data-k="feed"></div>
   <div class="arena-banner" data-k="banner"></div>
-  <div class="arena-help" data-k="help">WASD move · mouse or arrows aim · space jump · click fire · alt+arrows strafe · esc pause</div>
+  <div class="arena-help" data-k="help">WASD move · mouse or arrows aim · click, right shift or F fire · space jump · esc controls</div>
+  <div class="arena-lockhint">Click to aim with the mouse · or play on keys alone</div>
 </div>
 <div class="arena-panel" data-panel="pause">
-  <div class="arena-card">
+  <div class="arena-card arena-card-wide">
     <h2>Paused</h2>
-    <p>Esc pauses · M mutes · Sound <b data-k="sound">on</b></p>
+    <div class="arena-cols">
+      <dl class="arena-keys">
+        <dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd>
+        <dt>Aim</dt><dd>Mouse · <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></dd>
+        <dt>Strafe</dt><dd><kbd>A</kbd><kbd>D</kbd> · <kbd>Alt</kbd>+<kbd>←</kbd><kbd>→</kbd></dd>
+        <dt>Fire</dt><dd>Click · <kbd>Right Shift</kbd> · <kbd>F</kbd></dd>
+        <dt>Jump</dt><dd><kbd>Space</kbd></dd>
+        <dt>Pause</dt><dd><kbd>Esc</kbd> · resume <kbd>Enter</kbd></dd>
+        <dt>Sound</dt><dd><kbd>M</kbd> · <b data-k="sound">on</b></dd>
+      </dl>
+      <div class="arena-settings">
+        <label><span>Mouse sensitivity <b data-k="sensVal">1.00</b></span><input type="range" data-set="sens" /></label>
+        <label><span>Arrow turn speed <b data-k="turnVal">1.00</b></span><input type="range" data-set="turn" /></label>
+        <label><span>Volume <b data-k="volumeVal">80</b></span><input type="range" data-set="volume" /></label>
+        <small>Trackpad? Turn sensitivity up, or aim with the arrow keys.</small>
+      </div>
+    </div>
     <div class="arena-ctas">
       <button class="arena-btn" data-act="resume"><span><em>&gt;</em>Resume</span></button>
       <button class="arena-link" data-act="leave">Back to the site</button>
@@ -54,6 +72,7 @@ export function createHud(root: HTMLElement) {
     hp: el('hp'), hpBar: el('hpBar'), sh: el('sh'), shBar: el('shBar'),
     weapon: el('weapon'), wBar: el('wBar'), feed: el('feed'), banner: el('banner'), help: el('help'),
     sound: el('sound'), overScore: el('overScore'), overWave: el('overWave'), overBest: el('overBest'),
+    sensVal: el('sensVal'), turnVal: el('turnVal'), volumeVal: el('volumeVal'),
   };
   const cross = root.querySelector('.arena-cross') as HTMLElement;
   const hurtEl = root.querySelector('.arena-hurt') as HTMLElement;
@@ -119,6 +138,22 @@ export function createHud(root: HTMLElement) {
     },
     on(act: string, fn: () => void) {
       root.querySelectorAll(`[data-act="${act}"]`).forEach((b) => b.addEventListener('click', fn));
+    },
+    /** Wire the pause-menu sliders. `fn` gets every change; labels update here. */
+    settings(s: ArenaSettings, fn: (s: ArenaSettings) => void) {
+      const label = (k: keyof ArenaSettings) =>
+        set(`${k}Val` as `${keyof ArenaSettings}Val`, k === 'volume' ? String(Math.round(s[k] * 100)) : s[k].toFixed(2));
+      root.querySelectorAll<HTMLInputElement>('input[data-set]').forEach((input) => {
+        const k = input.dataset.set as keyof ArenaSettings;
+        const r = SETTING_RANGES[k];
+        Object.assign(input, { min: String(r.min), max: String(r.max), step: String(r.step), value: String(s[k]) });
+        label(k);
+        input.addEventListener('input', () => {
+          s[k] = Number(input.value);
+          label(k);
+          fn(s);
+        });
+      });
     },
   };
 }

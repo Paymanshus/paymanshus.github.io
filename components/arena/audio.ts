@@ -135,11 +135,13 @@ const RECIPES: Record<SoundName, Recipe> = {
       noise(c, d, { dur: 0.45, peak: 1, f0: 6500, f1: 600 });
       noise(c, d, { dur: 0.35, peak: 0.7, brown: true, f0: 900, f1: 120 });
       tone(c, d, { dur: 0.28, peak: 1.2, f0: 115, f1: 32 });
-      // pump: back, then forward
-      noise(c, out, { t0: 0.5, dur: 0.03, peak: 0.35, type: 'bandpass', f0: 1900, q: 5 });
-      tone(c, out, { t0: 0.5, dur: 0.05, peak: 0.06, type: 'square', f0: 820, lp: 2000 });
-      noise(c, out, { t0: 0.64, dur: 0.035, peak: 0.45, type: 'bandpass', f0: 1300, q: 4 });
-      tone(c, out, { t0: 0.64, dur: 0.06, peak: 0.08, type: 'square', f0: 610, lp: 1800 });
+      // pump: back, then forward. Short, dull clacks of wood-and-steel: wide
+      // low-mid noise plus a body thunk, no pitched tone (a tone here reads
+      // as a beep, not a mechanism).
+      noise(c, out, { t0: 0.46, dur: 0.022, peak: 0.28, type: 'bandpass', f0: 950, q: 1.2 });
+      tone(c, out, { t0: 0.46, dur: 0.05, peak: 0.22, f0: 210, f1: 120 });
+      noise(c, out, { t0: 0.6, dur: 0.028, peak: 0.34, type: 'bandpass', f0: 750, q: 1.2 });
+      tone(c, out, { t0: 0.6, dur: 0.06, peak: 0.28, f0: 170, f1: 95 });
     },
   },
   rocket: {
@@ -306,6 +308,7 @@ const MIX: Partial<Record<SoundName, { gain?: number; wet?: number }>> = {
 export type ArenaAudio = {
   play: (name: SoundName, opts?: { pan?: number; gain?: number; rate?: number; vary?: number }) => void;
   setMuted: (m: boolean) => void;
+  setVolume: (v: number) => void;
   muted: () => boolean;
   resume: () => void;
   close: () => void;
@@ -314,7 +317,7 @@ export type ArenaAudio = {
 export function createArenaAudio(): ArenaAudio {
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) {
-    return { play: () => {}, setMuted: () => {}, muted: () => true, resume: () => {}, close: () => {} };
+    return { play: () => {}, setMuted: () => {}, setVolume: () => {}, muted: () => true, resume: () => {}, close: () => {} };
   }
   const ac = new Ctx();
   const master = ac.createGain();
@@ -384,6 +387,10 @@ export function createArenaAudio(): ArenaAudio {
     },
     setMuted(m) {
       isMuted = m;
+    },
+    setVolume(v) {
+      // 0.8 on the slider = the 0.7 master the mix was balanced at.
+      master.gain.value = Math.max(0, Math.min(1, v)) * 0.875;
     },
     muted: () => isMuted,
     resume() {

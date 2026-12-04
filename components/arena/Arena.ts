@@ -39,6 +39,7 @@ import {
   type WeaponId,
 } from './content';
 import { createHud } from './hud';
+import { loadSettings, saveSettings } from './settings';
 
 export type ArenaPose = { position: Vec3; target: Vec3; time: number; impacts: number[] };
 export type ArenaHandle = { destroy: () => void };
@@ -528,61 +529,85 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   };
 
   // ---------- input ----------
+  // Three ways to play, all live at once: mouse captured (pointer lock), mouse
+  // free (the cursor still steers while it moves over the canvas), or keys
+  // alone (arrows aim, right shift / F fire). Nothing has to be chosen.
   const keys = new Set<string>();
+  const FIRE_KEYS = ['ShiftRight', 'KeyF'];
+  const settings = loadSettings();
+  audio.setVolume(settings.volume);
+  hud.settings(settings, (s) => {
+    audio.setVolume(s.volume);
+    saveSettings(s);
+  });
   let lockWanted = false;
-  let dragging = false;
   let turnHeld = 0;
+  let usedKeysToAim = false;
 
+  const locked = () => document.pointerLockElement === canvas;
+  const syncLockHint = () => {
+    root.dataset.locked = locked() ? 'yes' : usedKeysToAim ? 'keys' : 'no';
+  };
   const lock = () => {
     lockWanted = true;
     try {
       const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+      // Browsers refuse a lock that wasn't started by a click or key press.
+      // That's fine: the free cursor still aims, and the next click captures it.
       r?.catch?.(() => {
         lockWanted = false;
+        syncLockHint();
       });
     } catch {
       lockWanted = false;
     }
+    syncLockHint();
   };
   const look = (dx: number, dy: number, k: number) => {
     if (Math.abs(dx) > 300 || Math.abs(dy) > 300) return; // spurious jump on lock
     player.yaw -= dx * k;
     player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - dy * k));
   };
+  const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && /^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(t.tagName);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code.startsWith('Alt')) e.preventDefault();
+    if (game.state === 'play' && (e.code.startsWith('Arrow') || e.code === 'Space' || e.code.startsWith('Alt'))) e.preventDefault();
     if (e.repeat) return;
-    keys.add(e.code);
-    if (e.code === 'Space') player.jumpBuf = JUMP_BUFFER;
+    if (game.state === 'play') keys.add(e.code);
+    if (game.state === 'play' && (e.code.startsWith('Arrow') || FIRE_KEYS.includes(e.code)) && !usedKeysToAim) {
+      usedKeysToAim = true;
+      syncLockHint();
+    }
+    if (e.code === 'Space' && game.state === 'play') player.jumpBuf = JUMP_BUFFER;
     if (e.code === 'Escape' && game.state === 'play') pause();
     else if (e.code === 'KeyM') {
       audio.setMuted(!audio.muted());
       hud.set('sound', audio.muted() ? 'off' : 'on');
-    } else if (e.code === 'KeyR' && game.state === 'over') restart();
-    else if (e.code === 'KeyF' && game.state === 'play') game.firing = true;
+    } else if ((e.code === 'KeyR' || e.code === 'Enter') && game.state === 'over' && !isTyping(e.target)) restart();
+    else if (e.code === 'Enter' && game.state === 'paused' && !isTyping(e.target)) resume();
   };
   const onKeyUp = (e: KeyboardEvent) => {
     keys.delete(e.code);
-    if (e.code === 'KeyF') game.firing = false;
   };
   const onMouseDown = (e: MouseEvent) => {
     if (game.state !== 'play') return;
-    if (lockWanted && document.pointerLockElement !== canvas) lock();
+    // Any click in play captures the mouse if it isn't already (the launch
+    // itself often can't, because it didn't come from a click).
+    if (!locked()) lock();
     if (e.button === 0) game.firing = true;
-    dragging = true;
   };
   const onMouseUp = () => {
     game.firing = false;
-    dragging = false;
   };
   const onMouseMove = (e: MouseEvent) => {
     if (game.state !== 'play') return;
-    if (document.pointerLockElement === canvas) look(e.movementX, e.movementY, SENS);
-    else if (dragging) look(e.movementX, e.movementY, SENS * 1.8);
+    // Captured: raw deltas. Free cursor: the same deltas, so plain hover
+    // steers too (it stops at the screen edge; a click captures for good).
+    look(e.movementX, e.movementY, SENS * settings.sens * (locked() ? 1 : 1.4));
   };
   const onLockChange = () => {
-    if (document.pointerLockElement !== canvas && lockWanted && game.state === 'play') pause();
+    syncLockHint();
+    if (!locked() && lockWanted && game.state === 'play') pause();
   };
   const onBlur = () => {
     keys.clear();
@@ -1064,11 +1089,11 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     turnHeld = turning ? turnHeld + dt : 0;
     const ramp = Math.min(1, 0.35 + turnHeld * 2.5);
     if (!alt) {
-      if (keys.has('ArrowLeft')) player.yaw += TURN_RATE * ramp * dt;
-      if (keys.has('ArrowRight')) player.yaw -= TURN_RATE * ramp * dt;
+      if (keys.has('ArrowLeft')) player.yaw += TURN_RATE * settings.turn * ramp * dt;
+      if (keys.has('ArrowRight')) player.yaw -= TURN_RATE * settings.turn * ramp * dt;
     }
-    if (keys.has('ArrowUp')) player.pitch = Math.min(1.45, player.pitch + PITCH_RATE * dt);
-    if (keys.has('ArrowDown')) player.pitch = Math.max(-1.45, player.pitch - PITCH_RATE * dt);
+    if (keys.has('ArrowUp')) player.pitch = Math.min(1.45, player.pitch + PITCH_RATE * settings.turn * dt);
+    if (keys.has('ArrowDown')) player.pitch = Math.max(-1.45, player.pitch - PITCH_RATE * settings.turn * dt);
 
     // wish direction: not normalised, so strafe-running is faster (Doom's SR50)
     let f = 0;
@@ -1141,7 +1166,8 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
         setWeapon('blaster');
       }
     }
-    if (game.firing && game.cool <= 0 && game.switchT < 0.3) fire(WEAPONS[game.weapon]);
+    const wantFire = game.firing || FIRE_KEYS.some((k) => keys.has(k));
+    if (wantFire && game.cool <= 0 && game.switchT < 0.3) fire(WEAPONS[game.weapon]);
 
     // pickups
     for (const pk of pickups) {

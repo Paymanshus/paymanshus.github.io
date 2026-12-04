@@ -318,6 +318,23 @@
 .arena-link { background: none; border: 0; color: var(--color-text-primary); font: inherit; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
 .arena-link:hover { color: var(--color-brand-red); }
 
+/* pause menu: controls on the left, settings on the right */
+.arena-card-wide { width: min(720px, calc(100vw - 48px)); }
+.arena-card-wide h2 { margin-bottom: 20px; }
+.arena-cols { display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; margin-bottom: 28px; }
+.arena-keys { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; margin: 0; font-size: 12px; letter-spacing: 0.08em; align-items: center; }
+.arena-keys dt { color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.18em; font-size: 11px; }
+.arena-keys dd { margin: 0; color: var(--color-text-primary); }
+.arena-keys kbd { display: inline-block; min-width: 1.7em; padding: 1px 6px; margin-right: 3px; border: 1px solid var(--color-border); font: inherit; font-size: 11px; text-align: center; }
+.arena-settings { display: flex; flex-direction: column; gap: 16px; }
+.arena-settings label { display: flex; flex-direction: column; gap: 8px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-text-secondary); }
+.arena-settings label span { display: flex; justify-content: space-between; }
+.arena-settings input[type="range"] { width: 100%; accent-color: var(--color-brand-red); cursor: pointer; }
+.arena-settings small { font-size: 11px; line-height: 1.6; color: var(--color-text-secondary); opacity: 0.8; }
+.arena-lockhint { position: absolute; left: 0; right: 0; top: calc(50% + 34px); text-align: center; font-size: 10px; letter-spacing: 0.2em; color: var(--color-text-secondary); text-shadow: 0 0 6px #000; opacity: 0; transition: opacity 0.4s; }
+.arena[data-state="play"][data-locked="no"] .arena-lockhint { opacity: 1; }
+@media (max-width: 760px) { .arena-cols { grid-template-columns: 1fr; } }
+
 /* Inline SVG figures and tables inside blog posts. Figures sit in a bordered
    surface panel matching the site's frame language; the SVGs themselves carry
    their own palette and scale down with the measure. */
