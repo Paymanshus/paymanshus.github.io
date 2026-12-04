@@ -29,7 +29,8 @@
     "remark-gfm": "^4.0.1",
     "remark-html": "^16.0.1",
     "tailwind-merge": "^3.3.1",
-    "three": "^0.181.2"
+    "three": "^0.181.2",
+    "zzfx": "^1.4.0"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
