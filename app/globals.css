@@ -283,7 +283,7 @@
 .arena-feed b { color: var(--color-text-primary); }
 .arena-banner { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: 13px; letter-spacing: 0.5em; color: var(--color-brand-red); opacity: 0; transition: opacity 0.4s; }
 .arena-banner.on { opacity: 1; }
-.arena-help { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 10px; letter-spacing: 0.2em; color: rgba(138, 138, 138, 0.75); transition: opacity 0.6s; }
+.arena-help { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 10px; letter-spacing: 0.2em; color: var(--color-text-secondary); text-shadow: 0 0 6px #000, 0 0 2px #000; transition: opacity 0.6s; }
 .arena-help.out { opacity: 0; }
 
 /* crosshair: one shape per weapon */
@@ -302,7 +302,7 @@
 .arena-cross.hit::before, .arena-cross.hit::after, .arena-cross.hit i { background: var(--color-text-primary); }
 .arena-cross.crit { transform: scale(1.35) rotate(45deg); transition: transform 0.08s; }
 
-.arena-panel { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5, 5, 5, 0.6); backdrop-filter: blur(2px); }
+.arena-panel { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5, 5, 5, 0.55); }
 .arena[data-state="paused"] [data-panel="pause"], .arena[data-state="over"] [data-panel="over"] { display: flex; }
 .arena-card { border: 1px solid var(--color-border); background: rgba(10, 10, 10, 0.92); padding: 32px; min-width: 360px; text-transform: none; }
 .arena-card h2 { margin: 0 0 6px; font-family: var(--font-sans); font-size: 36px; font-weight: 900; letter-spacing: -0.04em; text-transform: uppercase; }

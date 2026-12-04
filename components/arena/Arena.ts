@@ -179,9 +179,9 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
 
   // ---------- shared materials ----------
   const fillPillar = new THREE.MeshBasicMaterial({ color: 0x060606 });
-  const fillBlock = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(0.07, 0.015, 0.015, THREE.SRGBColorSpace) });
+  const fillBlock = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(0.2, 0.035, 0.035, THREE.SRGBColorSpace) });
   const edgeStrong = new THREE.LineBasicMaterial({ color: RED, transparent: true, opacity: 0.9 });
-  const edgeSoft = new THREE.LineBasicMaterial({ color: RED, transparent: true, opacity: 0.55 });
+  const edgeSoft = new THREE.LineBasicMaterial({ color: RED, transparent: true, opacity: 0.7 });
   const solidRed = new THREE.MeshBasicMaterial({ color: RED });
   const darkFill = new THREE.MeshBasicMaterial({ color: 0x050505 });
   const gunFill = new THREE.MeshBasicMaterial({ color: 0x0a0a0a });
@@ -361,34 +361,34 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   );
   const guns: Record<WeaponId, THREE.Group> = {
     blaster: (() => {
-      const g = edged(new THREE.BoxGeometry(0.05, 0.06, 0.4).translate(0, 0, -0.2), gunFill, edgeStrong);
-      g.add(edged(new THREE.BoxGeometry(0.03, 0.03, 0.12).translate(0, 0.045, -0.1), gunFill, edgeSoft));
-      g.userData.muzzle = -0.42;
+      const g = edged(new THREE.BoxGeometry(0.04, 0.045, 0.26).translate(0, 0, -0.13), gunFill, edgeStrong);
+      g.add(edged(new THREE.BoxGeometry(0.022, 0.022, 0.08).translate(0, 0.034, -0.06), gunFill, edgeSoft));
+      g.userData.muzzle = -0.28;
       return g;
     })(),
     shotgun: (() => {
       const g = new THREE.Group();
-      g.add(edged(new THREE.BoxGeometry(0.045, 0.045, 0.48).translate(-0.028, 0, -0.24), gunFill, edgeStrong));
-      g.add(edged(new THREE.BoxGeometry(0.045, 0.045, 0.48).translate(0.028, 0, -0.24), gunFill, edgeStrong));
-      g.add(edged(new THREE.BoxGeometry(0.11, 0.07, 0.14).translate(0, -0.035, -0.18), gunFill, edgeSoft));
-      g.userData.muzzle = -0.5;
+      g.add(edged(new THREE.BoxGeometry(0.035, 0.035, 0.32).translate(-0.022, 0, -0.16), gunFill, edgeStrong));
+      g.add(edged(new THREE.BoxGeometry(0.035, 0.035, 0.32).translate(0.022, 0, -0.16), gunFill, edgeStrong));
+      g.add(edged(new THREE.BoxGeometry(0.085, 0.05, 0.1).translate(0, -0.03, -0.1), gunFill, edgeSoft));
+      g.userData.muzzle = -0.33;
       return g;
     })(),
     rocket: (() => {
-      const g = edged(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8).rotateX(Math.PI / 2).translate(0, 0, -0.22), gunFill, edgeStrong);
-      g.add(edged(new THREE.BoxGeometry(0.025, 0.05, 0.12).translate(0, 0.09, -0.12), gunFill, edgeSoft));
-      g.userData.muzzle = -0.5;
+      const g = edged(new THREE.CylinderGeometry(0.045, 0.045, 0.34, 8).rotateX(Math.PI / 2).translate(0, 0, -0.15), gunFill, edgeStrong);
+      g.add(edged(new THREE.BoxGeometry(0.018, 0.035, 0.08).translate(0, 0.06, -0.08), gunFill, edgeSoft));
+      g.userData.muzzle = -0.33;
       return g;
     })(),
     rail: (() => {
-      const g = edged(new THREE.BoxGeometry(0.035, 0.05, 0.62).translate(0, 0, -0.31), gunFill, edgeStrong);
+      const g = edged(new THREE.BoxGeometry(0.026, 0.038, 0.42).translate(0, 0, -0.21), gunFill, edgeStrong);
       for (let i = 1; i <= 3; i++) {
-        const c = circle(0.055, edgeStrong, 12);
+        const c = circle(0.04, edgeStrong, 12);
         c.rotation.x = Math.PI / 2;
-        c.position.z = -0.14 * i - 0.06;
+        c.position.z = -0.1 * i - 0.04;
         g.add(c);
       }
-      g.userData.muzzle = -0.64;
+      g.userData.muzzle = -0.43;
       return g;
     })(),
   };
@@ -406,19 +406,19 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       case 'shotgun': {
         const g = guns.shotgun.clone();
         g.visible = true;
-        g.scale.setScalar(1.8);
+        g.scale.setScalar(2.6);
         return g;
       }
       case 'rocket': {
         const g = guns.rocket.clone();
         g.visible = true;
-        g.scale.setScalar(1.8);
+        g.scale.setScalar(2.6);
         return g;
       }
       case 'rail': {
         const g = guns.rail.clone();
         g.visible = true;
-        g.scale.setScalar(1.6);
+        g.scale.setScalar(2.4);
         return g;
       }
       case 'shield': {
@@ -1271,8 +1271,8 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     // weapon: Doom's figure-eight bob, kick back on fire, drop on switch
     const bx = Math.cos(player.bob) * 0.022 * player.bobAmt;
     const by = -Math.abs(Math.sin(player.bob)) * 0.02 * player.bobAmt;
-    holder.position.set(bx, -0.17 + by - game.switchT * 0.3 - player.land * 0.05, -0.36 + player.kick * 0.035);
-    holder.rotation.set(player.kick * 0.09, 0, 0);
+    holder.position.set(bx, -0.2 + by - game.switchT * 0.3 - player.land * 0.05, -0.3 + player.kick * 0.03);
+    holder.rotation.set(0.07 + player.kick * 0.09, 0, 0);
     const fm = flash.material as THREE.MeshBasicMaterial;
     fm.opacity = Math.max(0, fm.opacity - 0.25);
   };
