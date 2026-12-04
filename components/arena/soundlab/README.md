@@ -23,6 +23,7 @@ Run: `npm run dev`, open `http://localhost:3000/arena/sound-lab/`.
 | Set | Source | Licence |
 | --- | --- | --- |
 | Kenney A / B | Kenney *Sci-Fi Sounds* and *Digital SFX* (via opengameart.org mirrors of kenney.nl packs). Two alternate picks per sound. | CC0, credit optional |
+| Real guns A / B | *The Free Firearm Sound Library* (opengameart.org/content/the-free-firearm-sound-library), near-mic outdoor recordings: pump shotguns, pistols as blaster, bolt rifles as rail. First shot of each file, tail cut. | CC0 |
 | Stable Audio 3 | AI: `stabilityai/stable-audio-3` Space, `small-sfx` model, prompts in `scripts/gen_sa3.py`. Only 3 so far: the anonymous free GPU quota ran out. | Stability AI Community License (free commercial use under $1M revenue) |
 
 Files were trimmed, cut to length, peak-normalised and saved as Ogg Vorbis
@@ -33,7 +34,7 @@ with `scripts/process.py` (Python, `soundfile` + `numpy`).
 ```bash
 hf auth login   # your token raises the ZeroGPU quota
 uv run --with gradio_client python components/arena/soundlab/scripts/gen_sa3.py /tmp/sa3
-uv run --with soundfile --with numpy python components/arena/soundlab/scripts/process.py map.json public/sfx-lab/sa3
+uv run --with soundfile --with numpy --with scipy python components/arena/soundlab/scripts/process.py map.json public/sfx-lab/sa3
 ```
 
 `map.json` maps sound ids to raw files: `{"explosion": {"src": "/tmp/sa3/explosion.wav", "max": 2.5}}`.

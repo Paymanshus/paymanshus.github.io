@@ -49,6 +49,28 @@
       }
     },
     {
+      "id": "gunsA",
+      "label": "Real guns A",
+      "license": "CC0",
+      "blurb": "The Free Firearm Sound Library, near mic, outdoors: Benelli Nova pump shotgun, Walther PPQ 9mm as blaster, Mosin Nagant rifle as rail.",
+      "files": {
+        "blaster": "/sfx-lab/gunsA/blaster.ogg",
+        "rail": "/sfx-lab/gunsA/rail.ogg",
+        "shotgun": "/sfx-lab/gunsA/shotgun.ogg"
+      }
+    },
+    {
+      "id": "gunsB",
+      "label": "Real guns B",
+      "license": "CC0",
+      "blurb": "Same library: Winchester Model 12 pump shotgun, 1911 .45 as blaster, Savage .300 Blackout as rail.",
+      "files": {
+        "blaster": "/sfx-lab/gunsB/blaster.ogg",
+        "rail": "/sfx-lab/gunsB/rail.ogg",
+        "shotgun": "/sfx-lab/gunsB/shotgun.ogg"
+      }
+    },
+    {
       "id": "sa3",
       "label": "Stable Audio 3",
       "license": "Stability Community License",
