@@ -6,8 +6,9 @@
  *   retro   the same recipes rendered at Doom's 11 kHz / 8-bit format
  *   v3      a heavier, lower, dirtier recipe set written for this lab
  *   zzfx    ZzFX one-liners (the 1 KB synth js13k games use)
- *   samples real recordings / AI generations from public/sfx-lab/ or
- *           files dropped onto the page
+ *   src:*   one column per sample set in public/sfx-lab/manifest.json
+ *           (CC0 recordings, AI generations)
+ *   drop    a file dropped onto a row, for quick auditions
  *
  * Every method renders to an AudioBuffer once and caches it, then plays
  * through an optional copy of the game's bus (reverb send + compressor).
@@ -15,14 +16,16 @@
 
 import { MIX, RECIPES, SR, noise, shaper, tone, type Recipe, type SoundName } from '../audio';
 
-export type MethodId = 'v2' | 'retro' | 'v3' | 'zzfx' | 'samples';
+/** Built-in methods, `drop` (a file dropped on the row) or `src:<id>` (a sample set from the manifest). */
+export type MethodId = 'v2' | 'retro' | 'v3' | 'zzfx' | 'drop' | `src:${string}`;
 
-export const METHODS: { id: MethodId; label: string; blurb: string }[] = [
+export type Method = { id: MethodId; label: string; blurb: string };
+
+export const METHODS: Method[] = [
   { id: 'v2', label: 'v2 · layered synth', blurb: 'What the game plays today. Web Audio layers: crack + noise body + sub thump, saturated.' },
   { id: 'retro', label: 'Retro crush', blurb: 'The v2 recipes squeezed to 11,025 Hz / 8-bit, the format Doom shipped its sounds in.' },
   { id: 'v3', label: 'v3 · heavy synth', blurb: 'New recipes for this lab: lower, dirtier, more room slap, no pitched beeps on mechanics.' },
   { id: 'zzfx', label: 'ZzFX', blurb: 'One array of 20 numbers per sound, ~1 KB synth. Hand-tuned here; refine at killedbyapixel.github.io/ZzFX.' },
-  { id: 'samples', label: 'Samples / AI', blurb: 'Real files: CC0 packs (Kenney, Freesound, Sonniss) or AI generations. Listed in public/sfx-lab/manifest.json, or drop a file on a row.' },
 ];
 
 export type LabSound = SoundName | 'shotgunOldPump';
@@ -280,7 +283,18 @@ export const ZZFX_PARAMS: Partial<Record<LabSound, number[]>> = {
 };
 
 // ---------- samples manifest ----------
-export type SampleSource = { id: string; label: string; license?: string; files: Partial<Record<LabSound, string>> };
+export type SampleSource = { id: string; label: string; blurb?: string; license?: string; files: Partial<Record<LabSound, string>> };
+
+export const DROP: Method = { id: 'drop', label: 'Your file', blurb: 'Drag any audio file onto a row (or choose one) to hear it next to the rest. Not saved.' };
+
+/** Columns: built-in methods, then one per sample set, then the drop slot. */
+export const columnsFor = (sources: SampleSource[]): Method[] => [
+  ...METHODS,
+  ...sources.map((s) => ({ id: `src:${s.id}` as MethodId, label: s.label, blurb: `${s.blurb ?? ''}${s.license ? ` (${s.license})` : ''}` })),
+  DROP,
+];
+
+const isSample = (m: MethodId) => m === 'drop' || m.startsWith('src:');
 
 // ---------- engine ----------
 export type Lab = ReturnType<typeof createLab>;
@@ -314,7 +328,7 @@ export function createLab() {
   const custom = new Map<string, AudioBuffer>(); // dropped files, keyed by sound
   let zzfxMod: Promise<typeof import('zzfx')> | null = null;
   let sources: SampleSource[] = [];
-  let activeSource = '';
+  let crush = false;
 
   const renderRecipe = async (r: Recipe, rate: number, bits: number | null) => {
     const oc = new OfflineAudioContext(1, Math.ceil(r.dur * rate), rate);
@@ -343,13 +357,37 @@ export function createLab() {
     return ac.decodeAudioData(await res.arrayBuffer());
   };
 
+  // Doom's format applied to a real file: resample to 11,025 Hz, 8-bit.
+  const crushBuffer = async (b: AudioBuffer) => {
+    const rate = 11025;
+    const oc = new OfflineAudioContext(1, Math.ceil(b.duration * rate), rate);
+    const s = oc.createBufferSource();
+    s.buffer = b;
+    s.connect(oc.destination);
+    s.start();
+    const r = await oc.startRendering();
+    const d = r.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.round(Math.max(-1, Math.min(1, d[i])) * 128) / 128;
+    return r;
+  };
+
+  const sampleUrl = (method: MethodId, id: LabSound) =>
+    method.startsWith('src:') ? sources.find((s) => `src:${s.id}` === method)?.files[id] : undefined;
+
   function render(method: MethodId, id: LabSound): Promise<AudioBuffer | null> {
-    if (method === 'samples') {
-      if (custom.has(id)) return Promise.resolve(custom.get(id)!);
-      const url = sources.find((s) => s.id === activeSource)?.files[id];
-      if (!url) return Promise.resolve(null);
-      const key = `samples:${activeSource}:${id}`;
-      if (!cache.has(key)) cache.set(key, loadFile(url).catch(() => null));
+    if (isSample(method)) {
+      const raw = (): Promise<AudioBuffer | null> => {
+        if (method === 'drop') return Promise.resolve(custom.get(id) ?? null);
+        const url = sampleUrl(method, id);
+        if (!url) return Promise.resolve(null);
+        const key = `${method}:${id}`;
+        if (!cache.has(key)) cache.set(key, loadFile(url).catch(() => null));
+        return cache.get(key)!;
+      };
+      if (!crush) return raw();
+      const key = `${method}:${id}:crush`;
+      if (method === 'drop') return raw().then((b) => (b ? crushBuffer(b) : null));
+      if (!cache.has(key)) cache.set(key, raw().then((b) => (b ? crushBuffer(b) : null)).catch(() => null));
       return cache.get(key)!;
     }
     const key = `${method}:${id}`;
@@ -377,7 +415,8 @@ export function createLab() {
     if (method === 'v2' || method === 'retro') return !!v2Recipe(id);
     if (method === 'v3') return !!V3[id];
     if (method === 'zzfx') return !!ZZFX_PARAMS[id];
-    return custom.has(id) || !!sources.find((s) => s.id === activeSource)?.files[id];
+    if (method === 'drop') return custom.has(id);
+    return !!sampleUrl(method, id);
   }
 
   const rmsCache = new WeakMap<AudioBuffer, number>();
@@ -435,10 +474,9 @@ export function createLab() {
     now: () => ac.currentTime,
     setSources(s: SampleSource[]) {
       sources = s;
-      if (!sources.find((x) => x.id === activeSource)) activeSource = sources[0]?.id ?? '';
     },
-    setActiveSource(id: string) {
-      activeSource = id;
+    setCrush(v: boolean) {
+      crush = v;
     },
     async addFile(id: LabSound, file: File) {
       const b = await ac.decodeAudioData(await file.arrayBuffer());

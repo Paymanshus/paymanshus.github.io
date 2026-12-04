@@ -1,7 +1,7 @@
 # Arena sound lab
 
 Test-only page at `/arena/sound-lab/` (branch `claude/arena-sound-lab`).
-Every arena sound, made five ways, side by side. Not linked, `noindex`.
+Every arena sound, made several ways, side by side. Not linked, `noindex`.
 
 Run: `npm run dev`, open `http://localhost:3000/arena/sound-lab/`.
 
@@ -13,7 +13,31 @@ Run: `npm run dev`, open `http://localhost:3000/arena/sound-lab/`.
 | Retro crush | v2 rendered at 11,025 Hz / 8-bit (Doom's sample format) | same | Instant period grit. Cheap trick worth keeping as an option. |
 | v3 · heavy synth | lower, dirtier recipes written for the lab | same | Closer to Doom weight; still synthetic. |
 | ZzFX | 20-number arrays, ~1 KB synth | ~1 KB | Very 8-bit/arcade. Good for UI blips, thin for guns. |
-| Samples / AI | real files from `public/sfx-lab/` or dropped on a row | 5–40 KB per sound as .ogg | The only route to "real" weapon sounds. |
+| One column per sample set | files listed in `public/sfx-lab/manifest.json` | 5–40 KB per sound as .ogg | The only route to "real" weapon sounds. |
+| Your file | anything dropped on a row | — | Quick audition, not saved. |
+
+"Crush samples" applies the retro 11 kHz / 8-bit treatment to sample sets too.
+
+## Sample sets in the lab
+
+| Set | Source | Licence |
+| --- | --- | --- |
+| Kenney A / B | Kenney *Sci-Fi Sounds* and *Digital SFX* (via opengameart.org mirrors of kenney.nl packs). Two alternate picks per sound. | CC0, credit optional |
+| Stable Audio 3 | AI: `stabilityai/stable-audio-3` Space, `small-sfx` model, prompts in `scripts/gen_sa3.py`. Only 3 so far: the anonymous free GPU quota ran out. | Stability AI Community License (free commercial use under $1M revenue) |
+
+Files were trimmed, cut to length, peak-normalised and saved as Ogg Vorbis
+with `scripts/process.py` (Python, `soundfile` + `numpy`).
+
+### Generating more AI clips
+
+```bash
+hf auth login   # your token raises the ZeroGPU quota
+uv run --with gradio_client python components/arena/soundlab/scripts/gen_sa3.py /tmp/sa3
+uv run --with soundfile --with numpy python components/arena/soundlab/scripts/process.py map.json public/sfx-lab/sa3
+```
+
+`map.json` maps sound ids to raw files: `{"explosion": {"src": "/tmp/sa3/explosion.wav", "max": 2.5}}`.
+Then add the new files to `manifest.json`.
 
 ## Adding a sample set
 
@@ -25,7 +49,7 @@ Run: `npm run dev`, open `http://localhost:3000/arena/sound-lab/`.
 ```json
 {
   "sources": [
-    { "id": "kenney", "label": "Kenney (CC0)", "license": "CC0", "files": { "shotgun": "/sfx-lab/kenney/shotgun.ogg" } }
+    { "id": "kenneyA", "label": "Kenney A", "license": "CC0", "blurb": "…", "files": { "blaster": "/sfx-lab/kenneyA/blaster.ogg" } }
   ]
 }
 ```

@@ -1,3 +1,63 @@
 {
-  "sources": []
+  "sources": [
+    {
+      "id": "kenneyA",
+      "label": "Kenney A",
+      "license": "CC0",
+      "blurb": "Kenney Sci-Fi Sounds + Digital SFX, first pick per sound. Synth-ish recordings, arcade sci-fi.",
+      "files": {
+        "blaster": "/sfx-lab/kenneyA/blaster.ogg",
+        "crit": "/sfx-lab/kenneyA/crit.ogg",
+        "enemyShot": "/sfx-lab/kenneyA/enemyShot.ogg",
+        "explosion": "/sfx-lab/kenneyA/explosion.ogg",
+        "hit": "/sfx-lab/kenneyA/hit.ogg",
+        "jump": "/sfx-lab/kenneyA/jump.ogg",
+        "kill": "/sfx-lab/kenneyA/kill.ogg",
+        "land": "/sfx-lab/kenneyA/land.ogg",
+        "launch": "/sfx-lab/kenneyA/launch.ogg",
+        "pickup": "/sfx-lab/kenneyA/pickup.ogg",
+        "powerdown": "/sfx-lab/kenneyA/powerdown.ogg",
+        "rail": "/sfx-lab/kenneyA/rail.ogg",
+        "rocket": "/sfx-lab/kenneyA/rocket.ogg",
+        "shieldBreak": "/sfx-lab/kenneyA/shieldBreak.ogg",
+        "shieldHit": "/sfx-lab/kenneyA/shieldHit.ogg",
+        "wave": "/sfx-lab/kenneyA/wave.ogg"
+      }
+    },
+    {
+      "id": "kenneyB",
+      "label": "Kenney B",
+      "license": "CC0",
+      "blurb": "Same two Kenney packs, alternate pick per sound.",
+      "files": {
+        "blaster": "/sfx-lab/kenneyB/blaster.ogg",
+        "crit": "/sfx-lab/kenneyB/crit.ogg",
+        "enemyShot": "/sfx-lab/kenneyB/enemyShot.ogg",
+        "explosion": "/sfx-lab/kenneyB/explosion.ogg",
+        "hit": "/sfx-lab/kenneyB/hit.ogg",
+        "jump": "/sfx-lab/kenneyB/jump.ogg",
+        "kill": "/sfx-lab/kenneyB/kill.ogg",
+        "land": "/sfx-lab/kenneyB/land.ogg",
+        "launch": "/sfx-lab/kenneyB/launch.ogg",
+        "pickup": "/sfx-lab/kenneyB/pickup.ogg",
+        "powerdown": "/sfx-lab/kenneyB/powerdown.ogg",
+        "rail": "/sfx-lab/kenneyB/rail.ogg",
+        "rocket": "/sfx-lab/kenneyB/rocket.ogg",
+        "shieldBreak": "/sfx-lab/kenneyB/shieldBreak.ogg",
+        "shieldHit": "/sfx-lab/kenneyB/shieldHit.ogg",
+        "wave": "/sfx-lab/kenneyB/wave.ogg"
+      }
+    },
+    {
+      "id": "sa3",
+      "label": "Stable Audio 3",
+      "license": "Stability Community License",
+      "blurb": "AI, stable-audio-3-small-sfx on Hugging Face, prompts from the AI prompt buttons. Free quota ran out after 3.",
+      "files": {
+        "blaster": "/sfx-lab/sa3/blaster.ogg",
+        "rocket": "/sfx-lab/sa3/rocket.ogg",
+        "shotgun": "/sfx-lab/sa3/shotgun.ogg"
+      }
+    }
+  ]
 }
