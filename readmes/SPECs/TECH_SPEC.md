@@ -25,7 +25,7 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
 | Language | TypeScript | All first-party code is TS/TSX |
 | Styling | Tailwind CSS v4 | Theme tokens live in `app/globals.css` |
 | Animation | `motion` | Used for hero, nav, and section transitions |
-| WebGL | `ogl` | Drives the landing `RippleGrid` |
+| WebGL | `ogl`, `three` | `ogl` draws the home floor (`HorizonGrid`); `three` only loads for the arena game |
 | Content parsing | `gray-matter`, `remark`, `remark-gfm`, `remark-html` | Blog frontmatter + Markdown to HTML |
 | Icons | `lucide-react` | Navigation and resume mode controls |
 
@@ -46,8 +46,26 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
   Renders the landing page and structured data for the website/person.
 - `components/HeroSection.tsx`
   Renders the two-line hero title, descriptor line, CTAs, and fixed background layers.
-- `components/RippleGrid.tsx`
-  Uses `ogl` to render a shader grid, then maps pointer movement into shader uniforms while the floor perspective is applied in CSS.
+- `components/HorizonGrid.tsx` + `lib/horizonGrid.ts`
+  The home floor: one shaded plane at y = 0 under a real perspective camera
+  (`ogl`). The shader core (`GRID_SHADER_CORE`) lives in `lib/horizonGrid.ts` so
+  the arena draws a pixel-identical floor. Pointer hover pulses the grid, a
+  click sends a ring, a tap rings out on phones. On desktop (`pointer: fine`,
+  width ≥ 900) a press-and-hold of ~0.8s on the floor, or the P key, launches
+  the arena.
+- `components/arena/` (Grid Arena)
+  A small arena FPS, `three.js`, loaded with `import()` only on launch (the
+  hold starts the download). Phones never fetch it. `mountArena` takes the
+  grid's camera pose and shader time, mounts a fixed overlay (`.arena*` styles
+  in `globals.css`) that fades in over the hero, dives the camera to eye level
+  and hands back the same way; the hero text and its load animation are
+  untouched.
+  - `Arena.ts` simulation (fixed 120 Hz step; mouse look applied immediately)
+    and rendering. `window.__arena` exposes state for Playwright checks.
+  - `content.ts` map, pickups, weapons, enemies, waves as data. Balance here.
+  - `audio.ts` all sounds synthesised with Web Audio and rendered offline into
+    buffers once at launch; played through a compressor + convolution reverb.
+  - `hud.ts` HUD and menus as plain DOM, written only on change.
 
 ### Experience route
 

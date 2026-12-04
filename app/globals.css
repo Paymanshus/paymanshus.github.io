@@ -240,34 +240,83 @@
   text-transform: uppercase;
 }
 
-.landing-grid-shell {
-  position: absolute;
+/* Grid arena (components/arena). Mounted over everything when launched from
+   the home floor; same tokens as the site, red as the only colour. */
+.arena {
+  position: fixed;
   inset: 0;
-  overflow: hidden;
+  z-index: 60;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  color: var(--color-text-primary);
+  user-select: none;
 }
+.arena.arena-in { opacity: 1; }
+.arena-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+.arena-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.55) 100%); }
+.arena-hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, transparent 35%, rgba(255, 42, 42, 0.5) 100%); }
+.arena-hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; font-size: 12px; letter-spacing: 0.22em; }
+.arena[data-state="play"] .arena-hud, .arena[data-state="paused"] .arena-hud, .arena[data-state="over"] .arena-hud { opacity: 1; }
+.arena-hud b { color: var(--color-text-primary); font-weight: 600; }
+.arena-dim { color: var(--color-text-secondary); }
+.arena-tl, .arena-tr { position: absolute; top: 28px; display: flex; flex-direction: column; gap: 6px; color: var(--color-text-secondary); }
+.arena-tl { left: 40px; }
+.arena-tr { right: 40px; align-items: flex-end; }
+.arena-combo { color: var(--color-brand-red); font-weight: 600; min-height: 1em; }
+.arena-bl { position: absolute; left: 40px; bottom: 32px; width: min(280px, 30vw); display: flex; flex-direction: column; gap: 12px; }
+.arena-stat { display: grid; grid-template-columns: 2.2em 3em 1fr; align-items: center; color: var(--color-text-secondary); }
+.arena-bar { height: 4px; background: var(--color-border); }
+.arena-bar i { display: block; height: 100%; width: 100%; background: var(--color-brand-red); box-shadow: 0 0 10px var(--color-brand-red); transition: width 0.12s; }
+/* shield reads as a hollow bar: same red, different geometry */
+.arena-shield .arena-bar { height: 6px; background: transparent; border: 1px solid #3a0c0c; }
+.arena-shield .arena-bar i { background: repeating-linear-gradient(90deg, var(--color-brand-red) 0 6px, transparent 6px 9px); box-shadow: none; }
+.arena-br { position: absolute; right: 40px; bottom: 32px; width: min(220px, 24vw); text-align: right; }
+.arena-br b { font-size: 14px; letter-spacing: 0.28em; }
+.arena-timer { margin-top: 10px; visibility: hidden; }
+.arena-blink i { animation: arena-blink 0.3s steps(2) infinite; }
+@keyframes arena-blink { 50% { opacity: 0.2; } }
+.arena-feed { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
+.arena-feed div { display: flex; gap: 12px; color: var(--color-brand-red); transition: opacity 0.5s, transform 0.5s; }
+.arena-feed div.out { opacity: 0; transform: translateY(-8px); }
+.arena-feed b { color: var(--color-text-primary); }
+.arena-banner { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: 13px; letter-spacing: 0.5em; color: var(--color-brand-red); opacity: 0; transition: opacity 0.4s; }
+.arena-banner.on { opacity: 1; }
+.arena-help { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 10px; letter-spacing: 0.2em; color: rgba(138, 138, 138, 0.75); transition: opacity 0.6s; }
+.arena-help.out { opacity: 0; }
 
-.landing-grid-floor {
-  position: absolute;
-  left: -10vw;
-  right: -10vw;
-  top: 28vh;
-  bottom: -14vh;
-  opacity: 0.94;
-  transform: perspective(1500px) rotateX(68deg) scale(1.28);
-  transform-origin: center top;
-  mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 10%, rgba(0, 0, 0, 0.94) 54%, transparent 88%);
-  filter: drop-shadow(0 0 10px rgba(255, 42, 42, 0.2));
-}
+/* crosshair: one shape per weapon */
+.arena-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+.arena-cross::before, .arena-cross::after, .arena-cross i { content: ""; position: absolute; background: var(--color-brand-red); box-shadow: 0 0 6px var(--color-brand-red); }
+.arena-cross::before { left: 10px; top: 2px; width: 2px; height: 18px; clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%, 0 65%, 100% 65%, 100% 100%, 0 100%); }
+.arena-cross::after { top: 10px; left: 2px; height: 2px; width: 18px; clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
+.arena-cross i { left: 10px; top: 10px; width: 2px; height: 2px; }
+.arena-cross[data-weapon="shotgun"]::before, .arena-cross[data-weapon="shotgun"]::after { display: none; }
+.arena-cross[data-weapon="shotgun"] { border: 1.5px solid var(--color-brand-red); border-radius: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; box-shadow: 0 0 6px rgba(255, 42, 42, 0.5); }
+.arena-cross[data-weapon="shotgun"] i { left: 13px; top: 13px; }
+.arena-cross[data-weapon="rocket"]::before { clip-path: none; height: 6px; top: 16px; }
+.arena-cross[data-weapon="rocket"]::after { clip-path: polygon(0 0, 30% 0, 30% 100%, 0 100%, 0 0, 70% 0, 100% 0, 100% 100%, 70% 100%, 70% 0); }
+.arena-cross[data-weapon="rail"]::before { clip-path: none; width: 1px; left: 10.5px; height: 22px; top: 0; }
+.arena-cross[data-weapon="rail"]::after { display: none; }
+.arena-cross.hit::before, .arena-cross.hit::after, .arena-cross.hit i { background: var(--color-text-primary); }
+.arena-cross.crit { transform: scale(1.35) rotate(45deg); transition: transform 0.08s; }
 
-@media (max-width: 768px) {
-  .landing-grid-floor {
-    left: -24vw;
-    right: -24vw;
-    top: 34vh;
-    bottom: -22vh;
-    transform: perspective(1050px) rotateX(70deg) scale(1.55);
-  }
-}
+.arena-panel { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5, 5, 5, 0.6); backdrop-filter: blur(2px); }
+.arena[data-state="paused"] [data-panel="pause"], .arena[data-state="over"] [data-panel="over"] { display: flex; }
+.arena-card { border: 1px solid var(--color-border); background: rgba(10, 10, 10, 0.92); padding: 32px; min-width: 360px; text-transform: none; }
+.arena-card h2 { margin: 0 0 6px; font-family: var(--font-sans); font-size: 36px; font-weight: 900; letter-spacing: -0.04em; text-transform: uppercase; }
+.arena-card p { margin: 0 0 24px; font-size: 12px; line-height: 1.9; letter-spacing: 0.16em; color: var(--color-text-secondary); text-transform: uppercase; }
+.arena-card p b { color: var(--color-text-primary); }
+.arena-ctas { display: flex; align-items: center; gap: 20px; }
+.arena-btn { position: relative; overflow: hidden; border: 1px solid var(--color-border); background: none; color: var(--color-text-primary); padding: 12px 24px; font: inherit; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: border-color 0.3s; }
+.arena-btn::before { content: ""; position: absolute; inset: 0; background: rgba(255, 42, 42, 0.1); transform: translateY(100%); transition: transform 0.3s ease-out; }
+.arena-btn:hover { border-color: rgba(255, 42, 42, 0.5); }
+.arena-btn:hover::before { transform: none; }
+.arena-btn span { position: relative; }
+.arena-btn em { font-style: normal; color: var(--color-brand-red); margin-right: 8px; }
+.arena-link { background: none; border: 0; color: var(--color-text-primary); font: inherit; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.arena-link:hover { color: var(--color-brand-red); }
 
 /* Inline SVG figures and tables inside blog posts. Figures sit in a bordered
    surface panel matching the site's frame language; the SVGs themselves carry

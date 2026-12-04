@@ -1,11 +1,72 @@
 'use client';
 
 import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import RippleGrid from './RippleGrid';
+import HorizonGrid, { type HorizonGridHandle } from './HorizonGrid';
+import type { ArenaHandle } from './arena/Arena';
 import { profileLinks } from '@/lib/site';
 
+// The arena is a desktop thing: it needs a mouse and a keyboard. Phones and
+// tablets get the grid only, and never download the game.
+function arenaAllowed() {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(pointer: fine)').matches &&
+    window.innerWidth >= 900
+  );
+}
+
+let arenaModule: Promise<typeof import('./arena/Arena')> | null = null;
+const loadArena = () => (arenaModule ??= import('./arena/Arena'));
+
 export default function HeroSection() {
+  const gridRef = useRef<HorizonGridHandle>(null);
+  const arenaRef = useRef<ArenaHandle | null>(null);
+  const launching = useRef(false);
+  const [canLaunch, setCanLaunch] = useState(false);
+
+  const launch = useCallback(async () => {
+    if (launching.current || !arenaAllowed()) return;
+    launching.current = true;
+    try {
+      const { mountArena } = await loadArena();
+      const pose = gridRef.current?.getPose();
+      if (!pose) throw new Error('grid not ready');
+      gridRef.current?.pause();
+      arenaRef.current = mountArena({
+        pose,
+        onExit: () => {
+          arenaRef.current = null;
+          launching.current = false;
+          gridRef.current?.resume();
+        },
+      });
+    } catch {
+      launching.current = false;
+      gridRef.current?.resume();
+    }
+  }, []);
+
+  useEffect(() => {
+    const update = () => setCanLaunch(arenaAllowed());
+    update();
+    window.addEventListener('resize', update);
+    // P for play: the only keyboard way in.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyP' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      void launch();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('keydown', onKey);
+      arenaRef.current?.destroy();
+    };
+  }, [launch]);
+
   const name = 'PAYMANSHU SHARMA';
   const nameLines = ['PAYMANSHU', 'SHARMA'];
   const descriptorSegments = ['ML Engineer', 'Product Engineer']; //  'Bangalore',
@@ -29,23 +90,12 @@ export default function HeroSection() {
   return (
     <div className="relative h-full w-full overflow-hidden">
       <div className="fixed inset-0 z-0 bg-bg">
-        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,#040404_0%,#050505_34%,#010101_100%)]" />
-        <div className="landing-grid-shell">
-          <div className="landing-grid-floor">
-            <RippleGrid
-              gridColor="#ff2a2a"
-              rippleIntensity={0.055}
-              gridSize={10}
-              mobileGridSize={24}
-              gridThickness={16}
-              fadeDistance={1.2}
-              vignetteStrength={2.2}
-              glowIntensity={0.14}
-              opacity={0.9}
-              mouseInteractionRadius={0.7}
-            />
-          </div>
-        </div>
+        <HorizonGrid
+          ref={gridRef}
+          canLaunch={canLaunch}
+          onLaunch={() => void launch()}
+          onIntent={() => void loadArena()}
+        />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_10%,transparent_0%,transparent_42%,rgba(0,0,0,0.45)_76%,rgba(0,0,0,0.9)_100%)]" />
       </div>
 
