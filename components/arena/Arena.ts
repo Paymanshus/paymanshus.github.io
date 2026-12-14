@@ -1103,7 +1103,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       g.add(orbit);
       parts.push(orbit);
     }
-    const bossScale = id === 'boss' ? 1 + Math.floor((game.wave - 1) / 10) * 0.5 : 1;
+    const bossScale = id === 'boss' ? 1 + Math.max(0, Math.floor((game.wave - 1) / 10)) * 0.5 : 1;
     const shield = ((def.shield ?? 0) + (shielded ? ENEMY_SHIELD : 0)) * bossScale;
     if (shield > 0) {
       shieldMat = new THREE.LineBasicMaterial({ color: RED, transparent: true, opacity: 0.28 });
@@ -1351,6 +1351,9 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     syncStats();
     hud.board(stats, records);
     setState('paused');
+    // free the cursor for the menu even when the pause didn't come from Esc
+    lockWanted = false;
+    if (document.pointerLockElement) document.exitPointerLock();
   }
   const resume = () => {
     setState('play');
