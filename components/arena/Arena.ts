@@ -25,20 +25,29 @@ import {
 import { createArenaAudio, type SoundName } from './audio';
 import {
   ARENA_HALF,
+  BOSS,
+  CHAIN_DROP,
+  CHAIN_TIERS,
   ENEMIES,
   ENEMY_SHIELD,
   MAP,
+  MAX_DROPS,
   PADS,
+  POWERS,
+  POWER_DROP_LIFE,
   ROCKET,
   WEAPONS,
+  waveIntro,
   waveSpawns,
   type EnemyDef,
   type EnemyId,
   type PickupKind,
+  type PowerId,
+  type Spawn,
   type WeaponDef,
   type WeaponId,
 } from './content';
-import { createHud } from './hud';
+import { createHud, multiName, newStats, type Records } from './hud';
 import { loadSettings, saveSettings } from './settings';
 
 export type ArenaPose = { position: Vec3; target: Vec3; time: number; impacts: number[] };
@@ -92,12 +101,23 @@ type Enemy = {
   stuck: number;
   lastPos: THREE.Vector3;
   contactCool: number;
+  /** Boss only: spinning parts, attack phase, ring and summon timers. */
+  parts: THREE.Object3D[];
+  maxHp: number;
+  maxShield: number;
+  phase: number;
+  ringT: number;
+  summonT: number;
 };
 
+/** Where a hit came from, so kills can be credited to a weapon and a shot. */
+type Src = { shot: number; weapon: WeaponId };
+
 type Bolt = { m: THREE.Mesh; v: THREE.Vector3; life: number; dmg: number };
-type Rocket = { m: THREE.Group; v: THREE.Vector3; life: number };
+type Rocket = { m: THREE.Group; v: THREE.Vector3; life: number; src: Src; k: number };
 type Beam = { m: THREE.Mesh; life: number; max: number; width: number };
 type Blast = { m: THREE.LineSegments; life: number; radius: number };
+type Drop = { id: PowerId; g: THREE.Group; life: number; y: number };
 type Pickup = { kind: PickupKind; x: number; z: number; y: number; respawn: number; timer: number; item: THREE.Group; pad: THREE.LineLoop };
 
 export function mountArena(opts: { pose: ArenaPose; onExit: () => void }): ArenaHandle {
@@ -449,12 +469,78 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     return { kind: p.kind, x: p.x, z: p.z, y, respawn: p.respawn, timer: 0, item, pad };
   });
 
+  // ---------- power drops ----------
+  // Each power is its own shape (children spin at different rates), over a
+  // beacon line so a drop reads from across the arena.
+  const lineGeo = (pts: number[]) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    return geo;
+  };
+  const beaconGeo = lineGeo([0, -1, 0, 0, 2.6, 0]);
+  const powerItem = (id: PowerId) => {
+    const g = new THREE.Group();
+    const spin = new THREE.Group();
+    g.add(spin);
+    switch (id) {
+      case 'triple':
+        for (let i = 0; i < 3; i++) {
+          const t = circle(0.24 + i * 0.13, edgeStrong, 3);
+          t.rotation.x = Math.PI / 2;
+          spin.add(t);
+        }
+        break;
+      case 'invuln':
+        spin.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.5, 0)), edgeStrong));
+        spin.add(edged(new THREE.BoxGeometry(0.34, 0.34, 0.34), darkFill, edgeStrong));
+        break;
+      case 'haste':
+        for (let i = 0; i < 2; i++) {
+          const v = new THREE.LineSegments(lineGeo([-0.3, 0.18, 0, 0, -0.12, 0, 0, -0.12, 0, 0.3, 0.18, 0]), edgeStrong);
+          v.position.y = i * 0.24 - 0.06;
+          spin.add(v);
+        }
+        break;
+      case 'leech': {
+        const c = circle(0.42, edgeStrong, 24);
+        c.rotation.x = Math.PI / 2;
+        spin.add(c);
+        spin.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), solidRed));
+        break;
+      }
+    }
+    g.add(new THREE.LineSegments(beaconGeo, edgeSoft));
+    return g;
+  };
+  const drops: Drop[] = [];
+  const pickPower = (): PowerId => {
+    const ids = Object.keys(POWERS) as PowerId[];
+    let r = Math.random() * ids.reduce((a, id) => a + POWERS[id].weight, 0);
+    for (const id of ids) {
+      r -= POWERS[id].weight;
+      if (r <= 0) return id;
+    }
+    return 'triple';
+  };
+  const dropPower = (at: THREE.Vector3, id: PowerId = pickPower()) => {
+    if (drops.length >= MAX_DROPS) return;
+    const x = Math.max(-ARENA_HALF + 1, Math.min(ARENA_HALF - 1, at.x));
+    const z = Math.max(-ARENA_HALF + 1, Math.min(ARENA_HALF - 1, at.z));
+    const y = groundAt(x, z, Math.max(0, at.y - 0.5), 0.01);
+    const g = powerItem(id);
+    g.position.set(x, y + 1, z);
+    scene.add(g);
+    drops.push({ id, g, life: POWER_DROP_LIFE, y });
+    ring(x, z, 1.2);
+  };
+
   // ---------- enemies ----------
   const shapeGeo: Record<EnemyDef['shape'], (r: number) => THREE.BufferGeometry> = {
     tetra: (r) => new THREE.TetrahedronGeometry(r, 0),
     icosa: (r) => new THREE.IcosahedronGeometry(r, 0),
     octa: (r) => new THREE.OctahedronGeometry(r, 0),
     dodeca: (r) => new THREE.DodecahedronGeometry(r, 0),
+    boss: (r) => new THREE.IcosahedronGeometry(r, 1),
   };
   const enemyGeo = new Map<EnemyId, { body: THREE.BufferGeometry; edges: THREE.EdgesGeometry; shield: THREE.EdgesGeometry; core: THREE.BufferGeometry }>();
   for (const def of Object.values(ENEMIES)) {
@@ -463,7 +549,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       body,
       edges: new THREE.EdgesGeometry(body),
       shield: new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(def.r * 1.5, 1)),
-      core: new THREE.SphereGeometry(def.r * (def.id === 'brute' ? 0.24 : 0.27), 10, 8),
+      core: new THREE.SphereGeometry(def.r * (def.id === 'brute' ? 0.24 : 0.27), 12, 10),
     });
   }
   const barGeo = new THREE.PlaneGeometry(1, 0.07);
@@ -498,16 +584,27 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     t: 0,
     tween: 0,
     wave: 0,
-    queue: [] as { id: EnemyId; shielded: boolean }[],
+    queue: [] as Spawn[],
     spawnTimer: 0,
     waveTimer: 1.5,
     inWave: false,
     score: 0,
-    best: 0,
-    combo: 0,
-    comboTimer: 0,
+    chain: 0,
     lastKill: -9,
     multi: 0,
+    shot: 0,
+    /** Kills per shot id, for collaterals. Only the last few shots matter. */
+    shotKills: new Map<number, number>(),
+    hitShots: new Set<number>(),
+    powers: { triple: 0, invuln: 0, haste: 0, leech: 0 } as Record<PowerId, number>,
+    slowmo: 0,
+    waveHits: 0,
+    pausedAt: 0,
+    board: false,
+    boardT: 0,
+    bossName: null as string | null,
+    /** Test hook only: enemies hold still. */
+    freeze: false,
     weapon: 'blaster' as WeaponId,
     weaponTimer: 0,
     cool: 0,
@@ -516,12 +613,15 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     helpShown: true,
     fov: camera.fov,
   };
+  let stats = newStats();
+  const records: Records = { score: 0, wave: 0, kills: 0, chain: 0 };
   try {
-    game.best = Number(localStorage.getItem('grid-arena-best')) || 0;
+    Object.assign(records, JSON.parse(localStorage.getItem('grid-arena-records') || '{}'));
+    records.score = Math.max(records.score, Number(localStorage.getItem('grid-arena-best')) || 0);
   } catch {
     /* storage can be blocked */
   }
-  hud.set('best', String(game.best));
+  hud.set('best', records.score.toLocaleString('en-US'));
 
   const setState = (s: State) => {
     game.state = s;
@@ -571,7 +671,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && /^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(t.tagName);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (game.state === 'play' && (e.code.startsWith('Arrow') || e.code === 'Space' || e.code.startsWith('Alt'))) e.preventDefault();
+    if (game.state === 'play' && (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Alt'))) e.preventDefault();
     if (e.repeat) return;
     if (game.state === 'play') keys.add(e.code);
     if (game.state === 'play' && (e.code.startsWith('Arrow') || FIRE_KEYS.includes(e.code)) && !usedKeysToAim) {
@@ -579,7 +679,11 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       syncLockHint();
     }
     if (e.code === 'Space' && game.state === 'play') player.jumpBuf = JUMP_BUFFER;
+    if (e.code === 'Tab' && game.state === 'play') showBoard(true);
     if (e.code === 'Escape' && game.state === 'play') pause();
+    // Esc toggles. Some browsers deliver the Esc that released the mouse
+    // after the pause it caused, so ignore an Esc right after pausing.
+    else if (e.code === 'Escape' && game.state === 'paused' && game.t - game.pausedAt > 0.3) resume();
     else if (e.code === 'KeyM') {
       audio.setMuted(!audio.muted());
       hud.set('sound', audio.muted() ? 'off' : 'on');
@@ -588,7 +692,17 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   };
   const onKeyUp = (e: KeyboardEvent) => {
     keys.delete(e.code);
+    if (e.code === 'Tab') showBoard(false);
   };
+  function showBoard(on: boolean) {
+    game.board = on;
+    root.dataset.board = on ? 'on' : 'off';
+    if (on) {
+      game.boardT = 0;
+      syncStats();
+      hud.board(stats, records);
+    }
+  }
   const onMouseDown = (e: MouseEvent) => {
     if (game.state !== 'play') return;
     // Any click in play captures the mouse if it isn't already (the launch
@@ -611,6 +725,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   };
   const onBlur = () => {
     keys.clear();
+    showBoard(false);
     game.firing = false;
     if (game.state === 'play') pause();
   };
@@ -653,75 +768,163 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   };
 
   // ---------- damage + scoring ----------
-  const hurtPlayer = (dmg: number) => {
+  const MULTI_WINDOW = 1.1;
+  const MULTI_PTS = [0, 0, 150, 300, 500];
+  const tierOf = (c: number) => {
+    let t = 0;
+    CHAIN_TIERS.forEach((x, i) => {
+      if (c >= x.at) t = i;
+    });
+    return t;
+  };
+  const chainHud = (event?: 'up' | 'tier' | 'broken') => {
+    const t = tierOf(game.chain);
+    const cur = CHAIN_TIERS[t];
+    const next = CHAIN_TIERS[t + 1];
+    hud.chain(game.chain, cur.mult, next ? (game.chain - cur.at) / (next.at - cur.at) : 1, event);
+  };
+
+  /** `self`: your own rocket. It still hurts, but it doesn't break the chain. */
+  const hurtPlayer = (dmg: number, self = false) => {
     if (game.state !== 'play' || dmg <= 0) return;
+    if (game.powers.invuln > 0) {
+      sfx('shieldHit', undefined, 0.6, 0.1);
+      return;
+    }
     const absorbed = Math.min(player.armor, dmg * (2 / 3));
     player.armor -= absorbed;
     player.hp = Math.max(0, player.hp - (dmg - absorbed));
     player.shake = Math.min(0.6, player.shake + dmg / 40);
+    stats.damageTaken += dmg;
     hud.hurt(dmg);
     sfx('hurt');
+    if (!self) {
+      stats.hitsTaken++;
+      game.waveHits++;
+      if (game.chain >= CHAIN_TIERS[1].at) {
+        hud.feed(`Chain broken at ${game.chain}`, 0);
+        sfx('powerdown', undefined, 0.7);
+      }
+      if (game.chain > 0) {
+        game.chain = 0;
+        chainHud('broken');
+      }
+    }
     if (player.hp <= 0) gameOver();
   };
 
-  const killEnemy = (e: Enemy, scored: boolean, crit = false) => {
+  /** `src` null: removed without credit (contact, reset, leaving). */
+  const killEnemy = (e: Enemy, src: Src | null, crit = false) => {
     const p = e.g.position;
-    burst(p, e.def.id === 'brute' ? 140 : e.def.id === 'swarmer' ? 25 : 55, e.def.id === 'brute' ? 11 : 8);
-    ring(p.x, p.z, e.def.id === 'brute' ? 2.5 : 1.4);
+    const big = e.def.id === 'boss' ? 2 : e.def.id === 'brute' ? 1 : 0;
+    burst(p, big === 2 ? 320 : big ? 140 : e.def.id === 'swarmer' ? 25 : 55, big === 2 ? 16 : big ? 11 : 8);
+    ring(p.x, p.z, big === 2 ? 4 : big ? 2.5 : 1.4);
     scene.remove(e.g);
     e.edge.dispose();
     e.shieldMat?.dispose();
     const i = enemies.indexOf(e);
     if (i >= 0) enemies.splice(i, 1);
-    if (!scored) return;
-    sfx('kill', p, e.def.id === 'brute' ? 1.3 : 1, 0.08);
+    if (e.def.id === 'boss' && !enemies.some((o) => o.def.id === 'boss')) {
+      game.bossName = null;
+      hud.boss(null);
+    }
+    if (!src) return;
+    sfx(big === 2 ? 'explosion' : 'kill', p, big ? 1.3 : 1, 0.08);
+    hud.kill();
+    stats.kills++;
+    stats.byType[e.def.id]++;
+    stats.byWeapon[src.weapon]++;
 
     const tags: string[] = [];
     let pts = e.def.score;
+    let loud = big > 0;
     if (crit) {
       pts += Math.round(e.def.score * 0.5);
-      tags.push('HEADSHOT');
+      tags.push('Core');
     }
     if (!player.onGround) {
       pts += 100;
-      tags.push('AIRSHOT');
+      tags.push('Airshot');
+      stats.airshots++;
     }
     if (p.distanceTo(player.pos) > 28) {
       pts += 50;
-      tags.push('LONG SHOT');
+      tags.push('Long shot');
     }
-    game.multi = game.t - game.lastKill < 0.25 ? game.multi + 1 : 1;
-    if (game.multi > 1) {
-      pts += 100 * (game.multi - 1);
-      tags.push(`MULTI ×${game.multi}`);
+    // one rail slug through several bodies: rare, so it pays big
+    const sameShot = (game.shotKills.get(src.shot) ?? 0) + 1;
+    game.shotKills.set(src.shot, sameShot);
+    if (sameShot >= 2 && src.weapon === 'rail') {
+      pts += 400 * (sameShot - 1);
+      tags.push(sameShot === 2 ? 'Collateral' : `Collateral ×${sameShot}`);
+      if (sameShot === 2) stats.collaterals++;
+      loud = true;
     }
-    game.lastKill = game.t;
-    game.combo = game.comboTimer > 0 ? game.combo + 1 : 1;
-    game.comboTimer = 3;
-    const mult = 1 + Math.min(8, game.combo - 1) * 0.25;
+    // kills close together in time
+    game.multi = stats.time - game.lastKill < MULTI_WINDOW ? game.multi + 1 : 1;
+    game.lastKill = stats.time;
+    if (game.multi >= 2) {
+      pts += MULTI_PTS[game.multi] ?? 200 * (game.multi - 1);
+      tags.push(multiName(game.multi));
+      stats.bestMulti = Math.max(stats.bestMulti, game.multi);
+      if (game.multi >= 3) loud = true;
+    }
+
+    // the chain sets the multiplier
+    const before = tierOf(game.chain);
+    game.chain++;
+    stats.bestChain = Math.max(stats.bestChain, game.chain);
+    const tier = tierOf(game.chain);
+    const mult = CHAIN_TIERS[tier].mult;
     const total = Math.round(pts * mult);
     game.score += total;
-    if (tags.length || mult > 1) hud.feed(tags.join(' · ') || 'CHAIN', total);
+    if (tier > before) {
+      hud.banner(`Chain ×${mult}`, 1200, `${game.chain} kills without a hit`);
+      sfx('pickup', undefined, 0.7);
+      chainHud('tier');
+    } else chainHud('up');
+
+    if (game.chain % CHAIN_DROP === 0) {
+      dropPower(p);
+      hud.feed(`Chain ${game.chain} · power drop`, 0, true);
+    } else if (Math.random() < e.def.drop) dropPower(p);
+    if (big === 2) dropPower(tmp.copy(p).add(tmp2.set(2, 0, 0)));
+    if (game.powers.leech > 0) player.hp = Math.min(100, player.hp + 6);
+    if (tags.length) hud.feed(tags.join(' · '), total, loud);
+
+    // the last kill of a wave lands in slow motion
+    if (game.inWave && enemies.length === 0 && game.queue.length === 0) game.slowmo = big === 2 ? 1.4 : 0.6;
   };
 
-  const damageEnemy = (e: Enemy, dmg: number, crit: boolean) => {
+  const damageEnemy = (e: Enemy, dmg: number, crit: boolean, src: Src) => {
+    if (e.hp <= 0 || !enemies.includes(e)) return;
+    if (src.shot >= 0 && !game.hitShots.has(src.shot)) {
+      game.hitShots.add(src.shot);
+      stats.shotsHit++;
+    }
     if (e.shield > 0) {
-      e.shield -= dmg;
+      // shields soak first; what's left goes through
+      const take = Math.min(e.shield, dmg);
+      e.shield -= take;
+      dmg -= take;
       e.shieldFlash = 0.15;
-      hud.hit(false);
       if (e.shield <= 0) {
+        e.shield = 0;
         sfx('shieldBreak', e.g.position);
         burst(e.g.position, 40, 6, 1);
-        if (e.shieldMesh) e.g.remove(e.shieldMesh);
-        e.shieldMesh = null;
+        if (e.shieldMesh) e.shieldMesh.visible = false;
       } else sfx('shieldHit', e.g.position, 1, 0.1);
-      return;
+      if (dmg <= 1e-3) {
+        hud.hit(false);
+        return;
+      }
+      crit = false;
     }
     e.hp -= crit ? dmg * 2 : dmg;
     e.flash = 0.1;
-    e.bar.visible = true;
+    e.bar.visible = e.def.id !== 'boss';
     hud.hit(crit);
-    if (e.hp <= 0) killEnemy(e, true, crit);
+    if (e.hp <= 0) killEnemy(e, src, crit);
     else sfx(crit ? 'crit' : 'hit', undefined, 1, 0.1);
   };
 
@@ -739,8 +942,8 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       const t = tc - Math.sqrt(r * r - d2);
       if (t > maxT) continue;
       let crit = false;
-      if (e.shield <= 0) {
-        // core = weak spot: forgiving radius, it should feel earned not pixel-hunted
+      if (e.shield <= 0 && e.def.core) {
+        // the exposed core: forgiving radius, it should feel earned not pixel-hunted
         tmp2.set(e.g.position.x, e.g.position.y + e.def.coreY, e.g.position.z).sub(o);
         const tcc = tmp2.dot(d);
         const cr = e.def.r * 0.27 * 1.8;
@@ -754,10 +957,16 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   const muzzleWorld = () => muzzle.getWorldPosition(new THREE.Vector3());
 
   const fire = (def: WeaponDef) => {
-    game.cool = def.cooldown;
+    const shot = ++game.shot;
+    game.shotKills.delete(shot - 30);
+    game.hitShots.delete(shot - 30);
+    stats.shots++;
+    const src: Src = { shot, weapon: def.id };
+    const k = game.powers.triple > 0 ? 3 : 1;
+    game.cool = def.cooldown / (game.powers.haste > 0 ? 1.6 : 1);
     player.kick = Math.min(1.8, player.kick + def.kick);
     (flash.material as THREE.MeshBasicMaterial).opacity = 1;
-    flash.scale.setScalar(def.id === 'shotgun' ? 2.2 : def.id === 'blaster' ? 1 : 1.6);
+    flash.scale.setScalar((def.id === 'shotgun' ? 2.2 : def.id === 'blaster' ? 1 : 1.6) * (k > 1 ? 1.5 : 1));
     sfx(def.sound, undefined, 1, 0.05);
     if (game.helpShown) {
       game.helpShown = false;
@@ -766,6 +975,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     const o = camera.position.clone();
     const base = forward();
     const from = muzzleWorld();
+    const wide = k > 1 ? 1.8 : 1;
 
     if (def.kind === 'rocket') {
       const g = new THREE.Group();
@@ -777,7 +987,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       const aimT = Math.min(rayWorld(o, base, 200), rayEnemies(o, base, 200)[0]?.t ?? 200);
       const aimP = o.clone().addScaledVector(base, aimT);
       const v = aimP.sub(from).normalize().multiplyScalar(ROCKET.speed);
-      rockets.push({ m: g, v, life: 4 });
+      rockets.push({ m: g, v, life: 4, src, k });
       return;
     }
 
@@ -785,9 +995,9 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       const worldT = rayWorld(o, base, 200);
       const hits = rayEnemies(o, base, worldT);
       const end = o.clone().addScaledVector(base, worldT);
-      beam(from, end, 0.07, 0.45);
+      beam(from, end, 0.07 * wide, 0.45);
       for (let i = 0; i < 12; i++) burst(from.clone().lerp(end, Math.random()), 2, 1.5, 0.5);
-      for (const h of hits) damageEnemy(h.e, def.damage, h.crit);
+      for (const h of hits) damageEnemy(h.e, def.damage * k, h.crit, src);
       burst(end, 14, 4);
       if (end.y < 0.05) ring(end.x, end.z, 0.9);
       return;
@@ -809,22 +1019,22 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       const hit = rayEnemies(o, d, worldT)[0];
       const t = hit ? hit.t : worldT;
       const end = o.clone().addScaledVector(d, t);
-      if (def.pellets === 1 || i % 2 === 0) beam(from, end, def.pellets > 1 ? 0.018 : 0.03, 0.08);
+      if (def.pellets === 1 || i % 2 === 0) beam(from, end, (def.pellets > 1 ? 0.018 : 0.03) * wide, 0.08);
       burst(end, def.pellets > 1 ? 3 : 6, 3);
       if (hit) {
         const cur = dealt.get(hit.e) ?? { dmg: 0, crit: false };
-        cur.dmg += def.damage;
+        cur.dmg += def.damage * k;
         cur.crit = cur.crit || hit.crit;
         dealt.set(hit.e, cur);
       } else if (end.y < 0.05 && def.pellets === 1) ring(end.x, end.z, 0.45);
     }
     for (const [e, h] of dealt) {
-      damageEnemy(e, h.dmg, h.crit);
-      if (def.id === 'shotgun' && enemies.includes(e)) e.g.position.addScaledVector(tmp.copy(base).setY(0).normalize(), 0.8);
+      damageEnemy(e, h.dmg, h.crit, src);
+      if (def.id === 'shotgun' && enemies.includes(e) && !e.def.heavy) e.g.position.addScaledVector(tmp.copy(base).setY(0).normalize(), 0.8);
     }
   };
 
-  const explode = (p: THREE.Vector3) => {
+  const explode = (p: THREE.Vector3, src: Src, k: number) => {
     sfx('explosion', p, 1, 0.06);
     burst(p, 90, 10, 3);
     if (p.y < 5) ring(p.x, p.z, 2.6);
@@ -834,7 +1044,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     blasts.push({ m, life: 0.4, radius: ROCKET.radius });
     for (const e of [...enemies]) {
       const d = e.g.position.distanceTo(p) - e.def.r;
-      if (d < ROCKET.radius) damageEnemy(e, WEAPONS.rocket.damage * (1 - Math.max(0, d) / ROCKET.radius) + 1, false);
+      if (d < ROCKET.radius) damageEnemy(e, (WEAPONS.rocket.damage * (1 - Math.max(0, d) / ROCKET.radius) + 1) * k, false, src);
     }
     // rocket jumping: you are not exempt from your own blast
     tmp.set(player.pos.x, player.pos.y + 0.9, player.pos.z);
@@ -845,14 +1055,13 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       player.vel.addScaledVector(dir, ROCKET.selfKnock * f);
       player.vel.y += 5 * f;
       player.onGround = false;
-      hurtPlayer(ROCKET.selfDamage * f);
+      hurtPlayer(ROCKET.selfDamage * f, true);
     }
     player.shake = Math.min(0.7, player.shake + Math.max(0, 1 - pd / 25) * 0.5);
   };
 
   // ---------- enemies ----------
-  const spawnEnemy = (id: EnemyId, shielded: boolean) => {
-    const def = ENEMIES[id];
+  const spawnPoint = () => {
     let x = 0, z = 0;
     for (let tries = 0; tries < 30; tries++) {
       const side = Math.floor(Math.random() * 4);
@@ -861,6 +1070,12 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       [x, z] = side === 0 ? [t, -e] : side === 1 ? [t, e] : side === 2 ? [-e, t] : [e, t];
       if (Math.hypot(x - player.pos.x, z - player.pos.z) > 22 && !inBox(tmp.set(x, 0.5, z))) break;
     }
+    return { x, z };
+  };
+
+  const spawnEnemy = (id: EnemyId, shielded: boolean, at = spawnPoint()) => {
+    const def = ENEMIES[id];
+    const { x, z } = at;
     const geo = enemyGeo.get(id)!;
     const g = new THREE.Group();
     const edge = new THREE.LineBasicMaterial({ color: RED, transparent: true, opacity: 1 });
@@ -873,7 +1088,23 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     g.add(core);
     let shieldMesh: THREE.LineSegments | null = null;
     let shieldMat: THREE.LineBasicMaterial | null = null;
-    const shield = (def.shield ?? 0) + (shielded ? ENEMY_SHIELD : 0);
+    const parts: THREE.Object3D[] = [];
+    if (id === 'boss') {
+      // an inner counter-spinning shell and three orbiting plates
+      const inner = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.OctahedronGeometry(def.r * 0.62, 0)), edge);
+      g.add(inner);
+      parts.push(inner);
+      const orbit = new THREE.Group();
+      for (let k = 0; k < 3; k++) {
+        const plate = edged(new THREE.TetrahedronGeometry(0.45, 0), darkFill, edge);
+        plate.position.set(Math.cos((k / 3) * Math.PI * 2) * def.r * 1.25, 0, Math.sin((k / 3) * Math.PI * 2) * def.r * 1.25);
+        orbit.add(plate);
+      }
+      g.add(orbit);
+      parts.push(orbit);
+    }
+    const bossScale = id === 'boss' ? 1 + Math.floor((game.wave - 1) / 10) * 0.5 : 1;
+    const shield = ((def.shield ?? 0) + (shielded ? ENEMY_SHIELD : 0)) * bossScale;
     if (shield > 0) {
       shieldMat = new THREE.LineBasicMaterial({ color: RED, transparent: true, opacity: 0.28 });
       shieldMesh = new THREE.LineSegments(geo.shield, shieldMat);
@@ -893,10 +1124,72 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     ring(x, z, 0.8);
     enemies.push({
       def, g, edge, core, shieldMesh, shieldMat, bar, barFg: fg,
-      hp: def.hp, shield, cool: 1.2 + Math.random() * 1.5, flash: 0, shieldFlash: 0, rise: 0,
+      hp: def.hp * bossScale, shield, cool: 1.2 + Math.random() * 1.5, flash: 0, shieldFlash: 0, rise: 0,
       seed: Math.random() * 10, weaveDir: Math.random() < 0.5 ? -1 : 1, stuck: 0,
       lastPos: g.position.clone(), contactCool: 0,
+      parts, maxHp: def.hp * bossScale, maxShield: Math.max(shield, 1), phase: 0, ringT: 3, summonT: BOSS.summonEvery,
     });
+    if (id === 'boss') {
+      game.bossName = def.label;
+      ring(x, z, 4);
+      sfx('launch');
+    }
+  };
+
+  /** A pack spawns tight together and charges as a line: rail bait. */
+  const spawnPack = (size: number, at = spawnPoint()) => {
+    for (let k = 0; k < size; k++) {
+      const a = (k / size) * Math.PI * 2;
+      spawnEnemy('swarmer', false, { x: at.x + Math.cos(a) * 1.3, z: at.z + Math.sin(a) * 1.3 });
+    }
+  };
+
+  const fireBolt = (from: THREE.Vector3, v: THREE.Vector3, dmg: number) => {
+    const m = new THREE.Mesh(boltGeo, solidRed);
+    m.position.copy(from);
+    scene.add(m);
+    bolts.push({ m, v, life: 5, dmg });
+  };
+
+  /** Overseer: three phases by health. Rings of bolts, packs from phase two, shield comes back each phase. */
+  const simBoss = (e: Enemy, dt: number, dist: number) => {
+    const p = e.g.position;
+    const frac = e.hp / e.maxHp;
+    const phase = frac > 0.66 ? 0 : frac > 0.33 ? 1 : 2;
+    if (phase > e.phase) {
+      e.phase = phase;
+      e.shield = e.maxShield = BOSS.regenShield;
+      if (e.shieldMesh) e.shieldMesh.visible = true;
+      hud.banner(`${e.def.label} · phase ${phase + 1}`, 1400, phase === 1 ? 'It calls the swarm' : 'Faster rings');
+      sfx('wave');
+      burst(p, 80, 9, 2);
+      e.ringT = 1.2;
+    }
+    e.parts[0].rotation.y -= dt * (1.2 + phase * 0.8);
+    e.parts[0].rotation.x += dt * 0.6;
+    e.parts[1].rotation.y += dt * (0.9 + phase * 0.6);
+    if (e.rise < 1) return;
+    // ring of bolts, timed to arrive at your chest height: jump it or find the gap
+    e.ringT -= dt;
+    if (e.ringT <= 0) {
+      e.ringT = BOSS.ringEvery[phase];
+      const count = BOSS.ringCount[phase];
+      const y0 = p.y - 0.4;
+      const vy = ((player.pos.y + 1.0 - y0) / Math.max(1, dist)) * BOSS.ringSpeed;
+      const off = Math.random() * Math.PI * 2;
+      for (let k = 0; k < count; k++) {
+        const a = off + (k / count) * Math.PI * 2;
+        fireBolt(tmp.set(p.x, y0, p.z), new THREE.Vector3(Math.cos(a) * BOSS.ringSpeed, vy, Math.sin(a) * BOSS.ringSpeed), BOSS.ringDamage);
+      }
+      sfx('enemyShot', p, 1.4, 0.05);
+    }
+    if (phase >= 1) {
+      e.summonT -= dt;
+      if (e.summonT <= 0 && enemies.length < 14) {
+        e.summonT = BOSS.summonEvery - phase;
+        spawnPack(4, { x: p.x + (Math.random() - 0.5) * 6, z: p.z + (Math.random() - 0.5) * 6 });
+      }
+    }
   };
 
   const simEnemies = (dt: number) => {
@@ -908,15 +1201,15 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       const speedK = 1 + game.wave * 0.04;
       e.rise = Math.min(1, e.rise + dt * 1.4);
       const under = groundAt(p.x, p.z, p.y, def.r * 0.5);
-      const hoverY = under + def.hover + Math.sin(game.t * 2 + e.seed) * (def.id === 'brute' ? 0.05 : 0.22);
+      const hoverY = under + def.hover + Math.sin(game.t * 2 + e.seed) * (def.heavy ? 0.08 : 0.22);
       const targetY = e.rise < 1 ? -2 + (hoverY + 2) * e.rise : hoverY;
       p.y += (targetY - p.y) * Math.min(1, dt * 6);
-      e.g.rotation.y += dt * (def.id === 'swarmer' ? 5 : def.id === 'brute' ? 0.4 : def.id === 'sentinel' ? 0.8 : 2.2);
-      if (def.id !== 'brute') e.g.rotation.x += dt * 0.7;
+      e.g.rotation.y += dt * (def.id === 'swarmer' ? 5 : def.heavy ? 0.4 : def.id === 'sentinel' ? 0.8 : 2.2);
+      if (!def.heavy) e.g.rotation.x += dt * 0.7;
       e.bar.quaternion.copy(camera.quaternion);
       // keep the bar upright in world space even though the body spins
       e.bar.quaternion.premultiply(e.g.quaternion.clone().invert());
-      e.barFg.scale.x = Math.max(0, e.hp / def.hp);
+      e.barFg.scale.x = Math.max(0, e.hp / e.maxHp);
       e.barFg.position.x = -(1 - e.barFg.scale.x) / 2;
 
       const dx = player.pos.x - p.x;
@@ -924,7 +1217,8 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       const dist = Math.hypot(dx, dz) || 1;
       const nx = dx / dist;
       const nz = dz / dist;
-      if (e.rise > 0.6) {
+      if (def.id === 'boss') simBoss(e, dt, dist);
+      if (e.rise > 0.6 && !game.freeze) {
         let sp = def.speed * speedK;
         if (def.ranged && def.ranged.keep > 0) {
           if (dist < def.ranged.keep - 2) sp = -sp * 0.6;
@@ -969,14 +1263,14 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       const cd = p.distanceTo(chest);
       if (e.rise >= 1 && cd < def.r + 0.65 && e.contactCool <= 0) {
         hurtPlayer(def.contact);
-        if (def.id === 'brute') {
+        if (def.heavy) {
           e.contactCool = 1;
           player.vel.x += nx * 9;
           player.vel.z += nz * 9;
           player.vel.y += 3;
           player.onGround = false;
         } else {
-          killEnemy(e, false);
+          killEnemy(e, null);
           continue;
         }
       }
@@ -992,10 +1286,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
             for (let k = 0; k < def.ranged.count; k++) {
               const off = (k - (def.ranged.count - 1) / 2) * def.ranged.spread;
               const v = aim.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), off).multiplyScalar(def.ranged.speed + game.wave * 0.35);
-              const m = new THREE.Mesh(boltGeo, solidRed);
-              m.position.copy(from);
-              scene.add(m);
-              bolts.push({ m, v, life: 5, dmg: def.ranged.damage });
+              fireBolt(from, v, def.ranged.damage);
             }
             sfx('enemyShot', from, 0.9, 0.08);
           } else e.cool = 0.4;
@@ -1006,7 +1297,9 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
 
   // ---------- flow ----------
   const resetRun = () => {
-    for (const e of [...enemies]) killEnemy(e, false);
+    for (const e of [...enemies]) killEnemy(e, null);
+    for (const d of drops) scene.remove(d.g);
+    drops.length = 0;
     for (const b of bolts) scene.remove(b.m);
     bolts.length = 0;
     for (const r of rockets) scene.remove(r.m);
@@ -1014,10 +1307,23 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     Object.assign(player, { hp: 100, armor: 0, yaw: 0, pitch: 0, onGround: true, kick: 0, shake: 0 });
     player.pos.set(0, 0, 14);
     player.vel.set(0, 0, 0);
-    Object.assign(game, { wave: 0, inWave: false, queue: [], score: 0, combo: 0, comboTimer: 0, waveTimer: 1.2, cool: 0 });
+    Object.assign(game, { wave: 0, inWave: false, queue: [], score: 0, chain: 0, multi: 0, lastKill: -9, waveTimer: 1.2, cool: 0, slowmo: 0, waveHits: 0, bossName: null });
+    game.shotKills.clear();
+    game.hitShots.clear();
+    for (const id of Object.keys(game.powers) as PowerId[]) game.powers[id] = 0;
+    stats = newStats();
     for (const pk of pickups) pk.timer = 0;
     setWeapon('blaster');
+    chainHud();
+    hud.powers(game.powers);
+    hud.boss(null);
   };
+
+  /** Copy the live numbers into the stats the scoreboard reads. */
+  function syncStats() {
+    stats.score = game.score;
+    stats.wave = game.wave;
+  }
 
   const fromPos = new THREE.Vector3();
   const fromQuat = new THREE.Quaternion();
@@ -1040,6 +1346,10 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     if (game.state !== 'play') return;
     game.firing = false;
     keys.clear();
+    showBoard(false);
+    game.pausedAt = game.t;
+    syncStats();
+    hud.board(stats, records);
     setState('paused');
   }
   const resume = () => {
@@ -1053,18 +1363,27 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   };
   function gameOver() {
     setState('over');
+    showBoard(false);
     lockWanted = false;
     if (document.pointerLockElement) document.exitPointerLock();
-    game.best = Math.max(game.best, game.score);
+    syncStats();
+    stats.timeline.push(game.score);
+    const bests: string[] = [];
+    if (stats.score > records.score && stats.score > 0) bests.push('score');
+    if (stats.wave > records.wave && records.wave > 0) bests.push('wave');
+    if (stats.bestChain > records.chain && records.chain > 0) bests.push('chain');
+    records.score = Math.max(records.score, stats.score);
+    records.wave = Math.max(records.wave, stats.wave);
+    records.kills = Math.max(records.kills, stats.kills);
+    records.chain = Math.max(records.chain, stats.bestChain);
     try {
-      localStorage.setItem('grid-arena-best', String(game.best));
+      localStorage.setItem('grid-arena-records', JSON.stringify(records));
+      localStorage.setItem('grid-arena-best', String(records.score));
     } catch {
       /* ignore */
     }
-    hud.set('overScore', String(game.score));
-    hud.set('overWave', String(game.wave));
-    hud.set('overBest', String(game.best));
-    hud.set('best', String(game.best));
+    hud.over(stats, records, bests);
+    hud.set('best', records.score.toLocaleString('en-US'));
   }
   const leave = () => {
     if (game.state === 'exiting') return;
@@ -1074,7 +1393,10 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     fromQuat.copy(camera.quaternion);
     game.tween = 0;
     holder.visible = false;
-    for (const e of [...enemies]) killEnemy(e, false);
+    for (const e of [...enemies]) killEnemy(e, null);
+    for (const d of drops) scene.remove(d.g);
+    drops.length = 0;
+    hud.boss(null);
     setState('exiting');
   };
   hud.on('resume', resume);
@@ -1108,8 +1430,9 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     const wz = -cy * f - sy * s;
     const acc = player.onGround ? ACC_GROUND : ACC_AIR;
     const k = Math.min(1, acc * dt);
-    player.vel.x += (wx * MOVE - player.vel.x) * k;
-    player.vel.z += (wz * MOVE - player.vel.z) * k;
+    const move = MOVE * (game.powers.haste > 0 ? 1.3 : 1);
+    player.vel.x += (wx * move - player.vel.x) * k;
+    player.vel.z += (wz * move - player.vel.z) * k;
     player.roll += (s * -0.018 - player.roll) * Math.min(1, dt * 8);
 
     // jump with coyote time and a small input buffer
@@ -1203,21 +1526,38 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     if (enemies.length === 0 && game.queue.length === 0) {
       if (game.inWave) {
         game.inWave = false;
-        game.waveTimer = 3;
+        game.waveTimer = 3.2;
         if (game.wave > 0) {
           const bonus = game.wave * 100;
           game.score += bonus;
-          hud.feed(`WAVE ${game.wave} CLEARED`, bonus);
+          hud.feed(`Wave ${game.wave} cleared`, bonus);
           player.hp = Math.min(100, player.hp + 20);
+          if (game.waveHits === 0) {
+            // not touched all wave
+            const flawless = game.wave * 150;
+            game.score += flawless;
+            stats.flawless++;
+            hud.feed('Flawless', flawless, true);
+            hud.banner('Flawless', 1300, `Wave ${game.wave} without a hit`);
+          }
         }
       }
       game.waveTimer -= dt;
       if (game.waveTimer <= 0) {
         game.wave++;
         game.inWave = true;
+        game.waveHits = 0;
         game.queue = waveSpawns(game.wave);
         game.spawnTimer = 0;
-        hud.banner(`Wave ${game.wave}`);
+        stats.waveAt.push(stats.time);
+        const intro = waveIntro(game.wave);
+        const boss = game.queue.some((q) => q.id === 'boss');
+        const swarm = !boss && game.queue.filter((q) => q.pack).length >= 6;
+        hud.banner(
+          boss ? `Wave ${game.wave} · boss` : swarm ? `Wave ${game.wave} · swarm` : `Wave ${game.wave}`,
+          intro ? 2600 : 1600,
+          intro ? `New · ${ENEMIES[intro].label} · ${ENEMIES[intro].blurb}` : swarm ? 'Packs from every side. Line them up' : '',
+        );
         sfx('wave');
       }
     }
@@ -1225,13 +1565,49 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       game.spawnTimer -= dt;
       if (game.spawnTimer <= 0) {
         const next = game.queue.shift()!;
-        spawnEnemy(next.id, next.shielded);
-        game.spawnTimer = next.id === 'swarmer' ? 0.12 : Math.max(0.3, 1.0 - game.wave * 0.06);
+        if (next.pack) spawnPack(next.pack);
+        else spawnEnemy(next.id, next.shielded);
+        game.spawnTimer = next.pack ? Math.max(0.6, 1.4 - game.wave * 0.05) : Math.max(0.3, 1.0 - game.wave * 0.06);
       }
     }
 
-    game.comboTimer -= dt;
-    if (game.comboTimer <= 0) game.combo = 0;
+    // powers tick; drops wait, blink, expire
+    for (const id of Object.keys(game.powers) as PowerId[]) {
+      if (game.powers[id] <= 0) continue;
+      game.powers[id] -= dt;
+      if (game.powers[id] <= 0) {
+        game.powers[id] = 0;
+        sfx('powerdown', undefined, 0.6);
+      }
+    }
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      d.life -= dt;
+      const spin = d.g.children[0];
+      spin.rotation.y += dt * 2.2;
+      spin.children.forEach((c, k) => (c.rotation.z += dt * (k % 2 ? -1.5 : 1.1) * (1 + k * 0.4)));
+      d.g.position.y = d.y + 1 + Math.sin(game.t * 3 + i) * 0.14;
+      d.g.visible = d.life > 3 || Math.floor(d.life * 6) % 2 === 0;
+      const near = Math.hypot(player.pos.x - d.g.position.x, player.pos.z - d.g.position.z) < 1.5 && Math.abs(player.pos.y - d.y) < 2;
+      if (near) {
+        const def = POWERS[d.id];
+        game.powers[d.id] = def.duration;
+        stats.powers++;
+        hud.banner(def.label, 1300, def.blurb);
+        sfx('pickup');
+        sfx('wave', undefined, 0.5);
+        ring(d.g.position.x, d.g.position.z, 1.8);
+        burst(d.g.position, 40, 5, 2);
+      }
+      if (near || d.life <= 0) {
+        scene.remove(d.g);
+        drops.splice(i, 1);
+      }
+    }
+
+    // stats
+    stats.time += dt;
+    if (stats.time >= stats.timeline.length) stats.timeline.push(game.score);
 
     simEnemies(dt);
 
@@ -1275,7 +1651,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       if (boom) {
         scene.remove(r.m);
         rockets.splice(i, 1);
-        explode(rp.clone());
+        explode(rp.clone(), r.src, r.k);
       }
     }
   };
@@ -1303,11 +1679,21 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     fm.opacity = Math.max(0, fm.opacity - 0.25);
   };
 
-  const updateHud = () => {
+  const updateHud = (dt: number) => {
     hud.set('wave', String(game.wave));
-    hud.set('left', String(enemies.length + game.queue.length));
-    hud.set('score', String(game.score));
-    hud.set('combo', game.combo > 1 ? `×${(1 + Math.min(8, game.combo - 1) * 0.25).toFixed(2).replace(/0$/, '')}` : '');
+    hud.set('left', String(enemies.length + game.queue.reduce((a, q) => a + (q.pack ?? 1), 0)));
+    hud.set('score', game.score.toLocaleString('en-US'));
+    hud.powers(game.powers);
+    const boss = enemies.find((e) => e.def.id === 'boss');
+    hud.boss(boss ? boss.def.label : null, boss ? boss.hp / boss.maxHp : 0, boss ? boss.shield / boss.maxShield : 0);
+    if (game.board) {
+      game.boardT += dt;
+      if (game.boardT > 0.25) {
+        game.boardT = 0;
+        syncStats();
+        hud.board(stats, records);
+      }
+    }
     hud.set('hp', String(Math.ceil(player.hp)));
     hud.width('hpBar', player.hp);
     hud.set('sh', String(Math.ceil(player.armor)));
@@ -1344,7 +1730,9 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       }
       camera.updateProjectionMatrix();
     } else if (s === 'play') {
-      acc += dt;
+      // slow motion on the last kill of a wave; mouse look stays real-time
+      game.slowmo = Math.max(0, game.slowmo - dt);
+      acc += dt * (game.slowmo > 0 ? 0.3 : 1);
       while (acc >= STEP) {
         simPlayer(STEP);
         simWorld(STEP);
@@ -1352,8 +1740,13 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
         if (game.state !== 'play') break;
       }
       syncCamera();
+      const fov = PLAY_FOV + (game.powers.haste > 0 ? 7 : 0);
+      if (Math.abs(camera.fov - fov) > 0.01) {
+        camera.fov += (fov - camera.fov) * Math.min(1, dt * 5);
+        camera.updateProjectionMatrix();
+      }
       game.fov = camera.fov;
-      updateHud();
+      updateHud(dt);
     }
 
     // the world rises out of the grid on the way in, and sinks on the way out
@@ -1470,6 +1863,14 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     enemies: () => enemies.map((e) => ({ id: e.def.id, pos: e.g.position.clone(), shield: e.shield, hp: e.hp, coreY: e.def.coreY })),
     setWeapon,
     spawn: spawnEnemy,
+    spawnPack,
+    dropPower,
+    stats: () => stats,
+    records,
+    drops: () => drops.map((d) => ({ id: d.id, pos: d.g.position.clone() })),
+    setWave: (n: number) => {
+      game.wave = n - 1;
+    },
     leave,
     idle: IDLE_POSE,
   };

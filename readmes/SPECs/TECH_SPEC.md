@@ -62,10 +62,22 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
   untouched.
   - `Arena.ts` simulation (fixed 120 Hz step; mouse look applied immediately)
     and rendering. `window.__arena` exposes state for Playwright checks.
-  - `content.ts` map, pickups, weapons, enemies, waves as data. Balance here.
+  - `content.ts` map, pickups, weapons, enemies, power drops, chain tiers and
+    waves as data. Balance here. Waves introduce one enemy type each (1 drone,
+    2 swarmer packs, 3 sentinels, 4 brute); every 5th of ten is a swarm wave,
+    every 10th the Overseer boss alone; the cycle repeats harder after that.
+  - Scoring: the chain (kills without taking a hit; your own rocket doesn't
+    count) sets the multiplier and pays a power drop every 10. Multi-kills
+    within 1.1s, rail collaterals (kills from one shot id), airshots, core hits
+    on brute/boss, long shots, wave and flawless-wave bonuses. Last kill of a
+    wave runs the sim at 0.3x briefly.
+  - Run stats (`RunStats` in `hud.ts`) feed the Tab scoreboard, the pause menu
+    and the end screen; personal bests live in localStorage
+    `grid-arena-records` (`grid-arena-best` still holds the best score).
   - `audio.ts` all sounds synthesised with Web Audio and rendered offline into
     buffers once at launch; played through a compressor + convolution reverb.
-  - `hud.ts` HUD and menus as plain DOM, written only on change.
+  - `hud.ts` HUD and menus as plain DOM, written only on change. The end
+    screen's charts are inline SVG strings.
 
 ### Experience route
 

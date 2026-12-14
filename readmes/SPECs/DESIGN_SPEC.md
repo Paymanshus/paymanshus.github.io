@@ -200,6 +200,21 @@ index it (GSC, Nov 2026). Keep them quiet so the name stays the focus.
   are a faint geodesic shell; health is the only solid red shape.
 - HUD reuses the site's mono uppercase labels; the shield bar is a hollow,
   segmented version of the HP bar; each weapon has its own crosshair shape.
+- The Overseer boss is the top of that ladder: a geodesic (detail-1) icosahedron
+  with a counter-spinning octahedron shell, three orbiting plates and a solid
+  core hanging underneath (its weak spot). Its bar is the only wide bar, top
+  centre, with the same hollow segmented strip for its shield.
+- Power drops each get their own spinning line shape over a vertical beacon:
+  nested triangles (triple damage), cube in an icosahedron (invulnerable),
+  stacked chevrons (haste), ring around a solid core (leech). Active powers
+  stack as thin bars above the weapon; invulnerable pulses a red frame.
+- Chain meter, top centre: a big Space Grotesk number with the red multiplier
+  and a thin bar to the next tier. It pops on a kill, jumps on a new tier and
+  shakes red when a hit breaks it.
+- Scoreboard (hold Tab, and atop the pause menu): one mono table, "This run" vs
+  "Your best". End screen: big score, six stat cells, a red score-over-time
+  line with wave ticks (the one red idea), and grey kill bars with an outline
+  glyph per enemy.
 
 The home route should feel atmospheric but still disciplined enough that the typography remains dominant.
 
