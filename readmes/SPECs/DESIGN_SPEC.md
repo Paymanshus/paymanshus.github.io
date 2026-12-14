@@ -176,8 +176,10 @@ index it (GSC, Nov 2026). Keep them quiet so the name stays the focus.
 ### Background system
 
 - The hero uses a fixed layered background.
-- `RippleGrid` provides the animated technical floor.
-- CSS perspective turns that grid into a horizon plane.
+- `HorizonGrid` draws the floor as a real 3D plane under a perspective camera
+  (no CSS transform), so the horizon, fade and ripples stay correct at any size.
+- Hover pulses the grid, a click rings out from the cursor, a held press
+  draws a ring closing in on the cursor; a tap rings out on phones.
 - A neutral dark vignette sits above the grid but remains non-interactive.
 
 ### Motion
@@ -186,6 +188,33 @@ index it (GSC, Nov 2026). Keep them quiet so the name stays the focus.
 - Subtle descriptor and CTA reveal
 - Continuous ripple animation in the floor
 - Pointer-reactive grid behavior
+
+### Grid Arena (hidden game)
+
+- Entry is deliberate and unlabelled: hold on the floor (~0.8s) or press P,
+  desktop only. Nothing on the page advertises it; the hero copy is unchanged.
+- Black and red only. Hierarchy comes from geometry, not colour: tall pillars
+  are hollow red edges; blocks you can stand on carry a dark-red fill and an
+  inset outline on top; enemies gain faces as they gain threat (tetrahedron
+  swarmer, icosahedron drone, octahedron sentinel, dodecahedron brute); shields
+  are a faint geodesic shell; health is the only solid red shape.
+- HUD reuses the site's mono uppercase labels; the shield bar is a hollow,
+  segmented version of the HP bar; each weapon has its own crosshair shape.
+- The Overseer boss is the top of that ladder: a geodesic (detail-1) icosahedron
+  with a counter-spinning octahedron shell, three orbiting plates and a solid
+  core hanging underneath (its weak spot). Its bar is the only wide bar, top
+  centre, with the same hollow segmented strip for its shield.
+- Power drops each get their own spinning line shape over a vertical beacon:
+  nested triangles (triple damage), cube in an icosahedron (invulnerable),
+  stacked chevrons (haste), ring around a solid core (leech). Active powers
+  stack as thin bars above the weapon; invulnerable pulses a red frame.
+- Chain meter, top centre: a big Space Grotesk number with the red multiplier
+  and a thin bar to the next tier. It pops on a kill, jumps on a new tier and
+  shakes red when a hit breaks it.
+- Scoreboard (hold Tab, and atop the pause menu): one mono table, "This run" vs
+  "Your best". End screen: big score, six stat cells, a red score-over-time
+  line with wave ticks (the one red idea), and grey kill bars with an outline
+  glyph per enemy.
 
 The home route should feel atmospheric but still disciplined enough that the typography remains dominant.
 
