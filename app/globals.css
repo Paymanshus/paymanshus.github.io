@@ -356,7 +356,7 @@
 .arena-banner small { font-size: 10px; letter-spacing: 0.22em; color: var(--color-text-primary); text-shadow: 0 0 6px #000; }
 .arena-banner small:empty { display: none; }
 .arena-banner.on { opacity: 1; }
-.arena-help { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 10px; letter-spacing: 0.2em; color: var(--color-text-secondary); text-shadow: 0 0 6px #000, 0 0 2px #000; transition: opacity 0.6s; }
+.arena-help { position: absolute; left: 0; right: 0; bottom: 100px; text-align: center; font-size: 10px; letter-spacing: 0.2em; color: var(--color-text-secondary); text-shadow: 0 0 6px #000, 0 0 2px #000; transition: opacity 0.6s; }
 .arena-help.out { opacity: 0; }
 
 /* crosshair: one shape per weapon */

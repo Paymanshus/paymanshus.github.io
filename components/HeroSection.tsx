@@ -18,7 +18,12 @@ function arenaAllowed() {
 }
 
 let arenaModule: Promise<typeof import('./arena/Arena')> | null = null;
-const loadArena = () => (arenaModule ??= import('./arena/Arena'));
+// A failed download is forgotten, so the next hold or P press tries again.
+const loadArena = () =>
+  (arenaModule ??= import('./arena/Arena').catch((err) => {
+    arenaModule = null;
+    throw err;
+  }));
 
 export default function HeroSection({ arena = false }: { arena?: boolean }) {
   const gridRef = useRef<HorizonGridHandle>(null);
@@ -94,7 +99,7 @@ export default function HeroSection({ arena = false }: { arena?: boolean }) {
           ref={gridRef}
           canLaunch={canLaunch}
           onLaunch={() => void launch()}
-          onIntent={() => void loadArena()}
+          onIntent={() => void loadArena().catch(() => {})}
         />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_10%,transparent_0%,transparent_42%,rgba(0,0,0,0.45)_76%,rgba(0,0,0,0.9)_100%)]" />
       </div>

@@ -93,8 +93,8 @@ const HorizonGrid = forwardRef<HorizonGridHandle, HorizonGridProps>(function Hor
     const camera = new Camera(gl, { fov: 70, near: 0.05, far: 260 });
     const scene = new Transform();
 
-    const impacts = new Float32Array(MAX_IMPACTS * 4);
-    for (let i = 0; i < MAX_IMPACTS; i++) impacts[i * 4 + 2] = -99;
+    // A plain array on purpose: ogl drops array uniforms given as typed arrays.
+    const impacts: number[] = Array.from({ length: MAX_IMPACTS }, () => [0, 0, -99, 0]).flat();
     let impactSlot = 0;
 
     const vertex = webgl2
@@ -169,7 +169,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`;
     };
 
     const addImpact = (x: number, z: number, strength: number) => {
-      impacts.set([x, z, uniforms.uTime.value, strength], impactSlot * 4);
+      impacts.splice(impactSlot * 4, 4, x, z, uniforms.uTime.value, strength);
       impactSlot = (impactSlot + 1) % MAX_IMPACTS;
     };
 
@@ -269,7 +269,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`;
         position: [camera.position.x, camera.position.y, camera.position.z],
         target: [target.x, target.y, target.z],
         time,
-        impacts: Array.from(impacts),
+        impacts: [...impacts],
       }),
       pause: () => {
         paused = true;

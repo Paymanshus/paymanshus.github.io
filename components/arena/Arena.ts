@@ -649,6 +649,9 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     root.dataset.locked = locked() ? 'yes' : usedKeysToAim ? 'keys' : 'no';
   };
   const lock = () => {
+    // Drop focus from whatever was clicked last (the page's Play button, a
+    // slider), or it swallows Enter and R for someone playing on keys alone.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     lockWanted = true;
     try {
       const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
@@ -936,19 +939,20 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       const r = e.shield > 0 ? e.def.r * 1.5 : e.def.r;
       tmp.subVectors(e.g.position, o);
       const tc = tmp.dot(d);
-      if (tc < 0) continue;
       const d2 = tmp.lengthSq() - tc * tc;
-      if (d2 > r * r) continue;
-      const t = tc - Math.sqrt(r * r - d2);
-      if (t > maxT) continue;
+      let t = tc >= 0 && d2 <= r * r ? tc - Math.sqrt(r * r - d2) : Infinity;
       let crit = false;
       if (e.shield <= 0 && e.def.core) {
         // the exposed core: forgiving radius, it should feel earned not pixel-hunted
         tmp2.set(e.g.position.x, e.g.position.y + e.def.coreY, e.g.position.z).sub(o);
         const tcc = tmp2.dot(d);
         const cr = e.def.r * 0.27 * 1.8;
-        crit = tcc > 0 && tmp2.lengthSq() - tcc * tcc < cr * cr;
+        const cd2 = tmp2.lengthSq() - tcc * tcc;
+        crit = tcc > 0 && cd2 < cr * cr;
+        // the boss's core hangs below its body, so it is a target of its own
+        if (crit) t = Math.min(t, tcc - Math.sqrt(cr * cr - cd2));
       }
+      if (t > maxT) continue;
       hits.push({ e, t, crit });
     }
     return hits.sort((a, b) => a.t - b.t);
@@ -1169,13 +1173,13 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     e.parts[0].rotation.x += dt * 0.6;
     e.parts[1].rotation.y += dt * (0.9 + phase * 0.6);
     if (e.rise < 1) return;
-    // ring of bolts, timed to arrive at your chest height: jump it or find the gap
+    // ring of bolts, timed to arrive at your legs: jump it or find the gap
     e.ringT -= dt;
     if (e.ringT <= 0) {
       e.ringT = BOSS.ringEvery[phase];
       const count = BOSS.ringCount[phase];
       const y0 = p.y - 0.4;
-      const vy = ((player.pos.y + 1.0 - y0) / Math.max(1, dist)) * BOSS.ringSpeed;
+      const vy = ((player.pos.y + BOSS.ringAim - y0) / Math.max(1, dist)) * BOSS.ringSpeed;
       const off = Math.random() * Math.PI * 2;
       for (let k = 0; k < count; k++) {
         const a = off + (k / count) * Math.PI * 2;
@@ -1364,6 +1368,20 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     setState('play');
     lock();
   };
+  /** Fold this run into the saved bests. Leaving mid-run counts too. */
+  const saveRecords = () => {
+    syncStats();
+    records.score = Math.max(records.score, stats.score);
+    records.wave = Math.max(records.wave, stats.wave);
+    records.kills = Math.max(records.kills, stats.kills);
+    records.chain = Math.max(records.chain, stats.bestChain);
+    try {
+      localStorage.setItem('grid-arena-records', JSON.stringify(records));
+      localStorage.setItem('grid-arena-best', String(records.score));
+    } catch {
+      /* ignore */
+    }
+  };
   function gameOver() {
     setState('over');
     showBoard(false);
@@ -1375,21 +1393,13 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     if (stats.score > records.score && stats.score > 0) bests.push('score');
     if (stats.wave > records.wave && records.wave > 0) bests.push('wave');
     if (stats.bestChain > records.chain && records.chain > 0) bests.push('chain');
-    records.score = Math.max(records.score, stats.score);
-    records.wave = Math.max(records.wave, stats.wave);
-    records.kills = Math.max(records.kills, stats.kills);
-    records.chain = Math.max(records.chain, stats.bestChain);
-    try {
-      localStorage.setItem('grid-arena-records', JSON.stringify(records));
-      localStorage.setItem('grid-arena-best', String(records.score));
-    } catch {
-      /* ignore */
-    }
+    saveRecords();
     hud.over(stats, records, bests);
     hud.set('best', records.score.toLocaleString('en-US'));
   }
   const leave = () => {
     if (game.state === 'exiting') return;
+    saveRecords();
     lockWanted = false;
     if (document.pointerLockElement) document.exitPointerLock();
     fromPos.copy(camera.position);
