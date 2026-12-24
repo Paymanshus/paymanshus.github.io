@@ -6,6 +6,11 @@ status: building
 stack: [React, Vite, shadcn/ui, TMDB, Multi-provider LLM, Vercel]
 repo: https://github.com/Paymanshus/WatchlistXplore
 live: https://watchlistxplore.vercel.app
+thumbnail:
+  src: /cooking/watchlistxplore/thumb.webp
+  alt: "The mood \"slow-burn psychological thriller\" typed above a grid of 150 titles, with the 5 picks lit in red. Illustration, not a screenshot."
+  width: 1600
+  height: 900
 ---
 
 I just wanted to search through my watchlist with filters, because even IMDb doesn't properly do

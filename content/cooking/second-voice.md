@@ -4,6 +4,11 @@ summary: A typing-first speech app that talks in your own cloned voice, for peop
 date: 2026-10-09
 status: building
 stack: [Expo, React Native, expo-sqlite, Zustand, Cartesia, ElevenLabs]
+thumbnail:
+  src: /cooking/second-voice/thumb.webp
+  alt: "Four voices tried in order: the cache and Cartesia stay silent, ElevenLabs speaks in red, and the phone's built-in voice waits as backup. Illustration of the fallback, not a screenshot."
+  width: 1600
+  height: 900
 ---
 
 Built for people who have lost or are losing their voice (laryngectomy, ALS, voice box damage).
