@@ -7,7 +7,8 @@ type Picks = Partial<Record<LabSound, MethodId>>;
 type Notes = Partial<Record<LabSound, string>>;
 
 const STORE = 'arena-sound-lab';
-const BURST_GAP: Partial<Record<LabSound, number>> = { blaster: 0.13, hit: 0.13, jump: 0.5, rail: 0.9, rocket: 0.8, shotgun: 1.0, shotgunOldPump: 1.0 };
+// Weapon gaps match the cooldowns in content.ts.
+const BURST_GAP: Partial<Record<LabSound, number>> = { blaster: 0.15, hit: 0.15, jump: 0.5, rail: 1.0, rocket: 0.85, shotgun: 0.8, shotgunOldPump: 0.8 };
 
 // A short scripted firefight, to hear a method's sounds together rather than alone.
 const FIGHT: [number, LabSound][] = [
