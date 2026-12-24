@@ -345,6 +345,9 @@ export function createArenaAudio(): ArenaAudio {
 
   const buffers = new Map<SoundName, AudioBuffer>();
   let isMuted = false;
+  // Sounds asked for before they were rendered (the launch itself) play late
+  // rather than never.
+  const early = new Map<SoundName, number>();
 
   // Render every recipe offline. Failures leave that sound silent.
   (Object.keys(RECIPES) as SoundName[]).forEach((name) => {
@@ -352,17 +355,25 @@ export function createArenaAudio(): ArenaAudio {
     try {
       const oc = new OfflineAudioContext(1, Math.ceil(r.dur * SR), SR);
       r.build(oc, oc.destination);
-      oc.startRendering().then((b) => buffers.set(name, b)).catch(() => {});
+      oc.startRendering().then((b) => {
+        buffers.set(name, b);
+        const asked = early.get(name);
+        early.delete(name);
+        if (asked !== undefined && performance.now() - asked < 800) api.play(name);
+      }).catch(() => {});
     } catch {
       /* leave silent */
     }
   });
 
-  return {
+  const api: ArenaAudio = {
     play(name, opts = {}) {
       if (isMuted || ac.state === 'closed') return;
       const buf = buffers.get(name);
-      if (!buf) return;
+      if (!buf) {
+        early.set(name, performance.now());
+        return;
+      }
       const src = ac.createBufferSource();
       src.buffer = buf;
       const vary = opts.vary ?? 0;
@@ -400,4 +411,5 @@ export function createArenaAudio(): ArenaAudio {
       ac.close().catch(() => {});
     },
   };
+  return api;
 }

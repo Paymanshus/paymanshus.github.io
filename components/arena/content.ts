@@ -157,7 +157,9 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
 };
 
 export const ENEMY_SHIELD = 3;
-export const BOSS = { ringEvery: [3.4, 2.8, 2.1], ringCount: [14, 18, 22], ringSpeed: 11, ringDamage: 9, summonEvery: 7, regenShield: 15 };
+// ringAim: height above your feet a ring arrives at. Low enough that a jump
+// (apex 1.4) clears it, high enough that standing still never does.
+export const BOSS = { ringEvery: [3.4, 2.8, 2.1], ringCount: [14, 18, 22], ringSpeed: 11, ringDamage: 9, ringAim: 0.5, summonEvery: 7, regenShield: 15 };
 
 export type Spawn = { id: EnemyId; shielded: boolean; pack?: number };
 
