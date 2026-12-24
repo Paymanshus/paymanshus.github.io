@@ -30,9 +30,9 @@ export type SoundName =
   | 'wave'
   | 'launch';
 
-const SR = 44100;
+export const SR = 44100;
 
-type Recipe = { dur: number; build: (c: OfflineAudioContext, out: AudioNode) => void };
+export type Recipe = { dur: number; build: (c: OfflineAudioContext, out: AudioNode) => void };
 
 function noiseBuffer(c: BaseAudioContext, seconds: number, brown = false) {
   const b = c.createBuffer(1, Math.ceil(seconds * c.sampleRate), c.sampleRate);
@@ -48,7 +48,7 @@ function noiseBuffer(c: BaseAudioContext, seconds: number, brown = false) {
   return b;
 }
 
-function shaper(c: BaseAudioContext, drive: number) {
+export function shaper(c: BaseAudioContext, drive: number) {
   const ws = c.createWaveShaper();
   const n = 2048;
   const curve = new Float32Array(n);
@@ -72,7 +72,7 @@ function env(c: BaseAudioContext, peak: number, t0: number, decay: number, attac
   return g;
 }
 
-function noise(
+export function noise(
   c: OfflineAudioContext,
   out: AudioNode,
   o: { t0?: number; dur: number; peak: number; type?: BiquadFilterType; f0: number; f1?: number; q?: number; brown?: boolean; attack?: number },
@@ -91,7 +91,7 @@ function noise(
   s.stop(t0 + o.dur + 0.05);
 }
 
-function tone(
+export function tone(
   c: OfflineAudioContext,
   out: AudioNode,
   o: { t0?: number; dur: number; peak: number; type?: OscillatorType; f0: number; f1?: number; lp?: number; attack?: number },
@@ -114,7 +114,7 @@ function tone(
   osc.stop(t0 + o.dur + 0.05);
 }
 
-const RECIPES: Record<SoundName, Recipe> = {
+export const RECIPES: Record<SoundName, Recipe> = {
   blaster: {
     dur: 0.4,
     build: (c, out) => {
@@ -291,7 +291,7 @@ const RECIPES: Record<SoundName, Recipe> = {
 };
 
 // Per-sound mix level and how much goes to the reverb.
-const MIX: Partial<Record<SoundName, { gain?: number; wet?: number }>> = {
+export const MIX: Partial<Record<SoundName, { gain?: number; wet?: number }>> = {
   blaster: { gain: 0.55, wet: 0.18 },
   shotgun: { gain: 0.8, wet: 0.25 },
   rocket: { gain: 0.6, wet: 0.2 },
