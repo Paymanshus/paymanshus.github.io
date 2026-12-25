@@ -32,7 +32,6 @@ import {
   ENEMIES,
   ENEMY_SHIELD,
   MAP,
-  MAX_ALIVE,
   MAX_DROPS,
   PADS,
   POWERS,
@@ -126,7 +125,7 @@ type Rocket = { m: THREE.Group; v: THREE.Vector3; life: number; src: Src; k: num
 type Beam = { m: THREE.Mesh; life: number; max: number; width: number };
 type Blast = { m: THREE.LineSegments; life: number; radius: number };
 type Drop = { id: PowerId; g: THREE.Group; life: number; y: number };
-type Pickup = { kind: PickupKind; x: number; z: number; y: number; respawn: number; timer: number; item: THREE.Group; pad: THREE.LineLoop };
+type Pickup = { kind: PickupKind; x: number; z: number; y: number; respawn: number; timer: number; wait: number; item: THREE.Group; pad: THREE.LineLoop; dial: THREE.Mesh };
 
 export function mountArena(opts: { pose: ArenaPose; onExit: () => void }): ArenaHandle {
   // ---------- DOM ----------
@@ -473,6 +472,8 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       }
     }
   };
+  const DIAL_SEGS = 48;
+  const dialMat = new THREE.MeshBasicMaterial({ color: RED, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false });
   const pickups: Pickup[] = PADS.map((p) => {
     const y = groundAt(p.x, p.z, 50, 0.01);
     const pad = circle(0.85, edgeSoft);
@@ -483,7 +484,12 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     item.position.set(p.x, y + 0.9, p.z);
     item.visible = false;
     scene.add(item);
-    return { kind: p.kind, x: p.x, z: p.z, y, respawn: p.respawn, timer: 0, item, pad };
+    // while the pad recharges, this ring fills in clockwise
+    const dial = new THREE.Mesh(new THREE.RingGeometry(0.66, 0.85, DIAL_SEGS, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).scale(1, 1, -1), dialMat);
+    dial.position.set(p.x, y + 0.03, p.z);
+    dial.visible = false;
+    scene.add(dial);
+    return { kind: p.kind, x: p.x, z: p.z, y, respawn: p.respawn, timer: 0, wait: 1, item, pad, dial };
   });
 
   // ---------- power drops ----------
@@ -1348,7 +1354,10 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     game.hitShots.clear();
     for (const id of Object.keys(game.powers) as PowerId[]) game.powers[id] = 0;
     stats = newStats();
-    for (const pk of pickups) pk.timer = 0;
+    for (const pk of pickups) {
+      pk.timer = 0;
+      pk.dial.visible = false;
+    }
     setWeapon('blaster');
     chainHud();
     hud.powers(game.powers);
@@ -1541,7 +1550,11 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     for (const pk of pickups) {
       if (pk.timer > 0) {
         pk.timer -= dt;
-        pk.item.visible = pk.timer <= 0;
+        const back = pk.timer <= 0;
+        pk.item.visible = back;
+        pk.dial.visible = !back;
+        pk.dial.geometry.setDrawRange(0, Math.floor((1 - pk.timer / pk.wait) * DIAL_SEGS) * 6);
+        if (back) ring(pk.x, pk.z, 1.2);
         continue;
       }
       pk.item.visible = true;
@@ -1563,6 +1576,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       }
       sfx('pickup');
       pk.timer = pk.respawn * (pk.kind === 'health' ? RAMP.healthWait(game.wave) : 1);
+      pk.wait = pk.timer;
       pk.item.visible = false;
       ring(pk.x, pk.z, 1);
     }
@@ -1604,7 +1618,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     }
     if (game.queue.length > 0) {
       game.spawnTimer -= dt;
-      if (game.spawnTimer <= 0 && enemies.length < MAX_ALIVE) {
+      if (game.spawnTimer <= 0 && enemies.length < RAMP.alive(game.wave)) {
         const next = game.queue.shift()!;
         if (next.pack) spawnPack(next.pack);
         else spawnEnemy(next.id, next.shielded);
@@ -1827,7 +1841,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     }
     for (const pk of pickups) {
       pk.pad.visible = up && rise > 1;
-      if (!up) pk.item.visible = false;
+      if (!up) pk.item.visible = pk.dial.visible = false;
     }
     fenceMat.opacity += ((up ? 0.55 : 0) - fenceMat.opacity) * Math.min(1, dt * 3);
 

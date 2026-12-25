@@ -132,11 +132,11 @@ export function createHud(root: HTMLElement) {
     <div class="arena-stat arena-shield"><span>SH</span><b data-k="sh">0</b><div class="arena-bar"><i data-k="shBar"></i></div></div>
   </div>
   <div class="arena-br">
-    <div class="arena-powers">${powerIds
-      .map((id) => `<div data-power="${id}"><span>${POWERS[id].label}${powerSvg(id)}</span><div class="arena-bar"><i></i></div></div>`)
-      .join('')}</div>
     <b data-k="weapon">Blaster</b><div class="arena-bar arena-timer"><i data-k="wBar"></i></div>
   </div>
+  <div class="arena-powers">${powerIds
+    .map((id) => `<div data-power="${id}"><div class="arena-power-plate">${powerSvg(id)}<b></b></div><span>${POWERS[id].label}</span><div class="arena-bar"><i></i></div></div>`)
+    .join('')}</div>
   <div class="arena-feed" data-k="feed"></div>
   <div class="arena-banner"><span data-k="banner"></span><small data-k="bannerSub"></small></div>
   <div class="arena-points" data-k="points"></div>
@@ -282,6 +282,9 @@ export function createHud(root: HTMLElement) {
           const bar = row.querySelector('i') as HTMLElement;
           const w = `${((t / POWERS[id].duration) * 100).toFixed(1)}%`;
           if (bar.style.width !== w) bar.style.width = w;
+          const secs = row.querySelector('b') as HTMLElement;
+          const left = String(Math.ceil(t));
+          if (secs.textContent !== left) secs.textContent = left;
           row.classList.toggle('arena-blink', t < 2.5);
         }
       }

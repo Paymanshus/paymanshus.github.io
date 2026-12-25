@@ -40,15 +40,17 @@ export const MAP: BoxDef[] = [
 export type PickupKind = 'shotgun' | 'rocket' | 'rail' | 'shield' | 'health';
 export type PadDef = { kind: PickupKind; x: number; z: number; respawn: number };
 
+// Respawn is seconds from pickup. Guns take longer than they last (25s), so a
+// pad can't keep one topped up; the pad's ring fills while you wait.
 export const PADS: PadDef[] = [
-  { kind: 'shotgun', x: 21, z: 7, respawn: 18 },
-  { kind: 'rocket', x: 0, z: -21.5, respawn: 22 },
-  { kind: 'rail', x: -27, z: 25, respawn: 22 },
-  { kind: 'shield', x: 30, z: 18, respawn: 28 },
-  { kind: 'shield', x: -18, z: -14, respawn: 28 },
-  { kind: 'health', x: -31, z: 6, respawn: 20 },
-  { kind: 'health', x: 14, z: 24, respawn: 20 },
-  { kind: 'health', x: 18, z: -16, respawn: 20 },
+  { kind: 'shotgun', x: 21, z: 7, respawn: 45 },
+  { kind: 'rocket', x: 0, z: -21.5, respawn: 45 },
+  { kind: 'rail', x: -27, z: 25, respawn: 45 },
+  { kind: 'shield', x: 30, z: 18, respawn: 40 },
+  { kind: 'shield', x: -18, z: -14, respawn: 40 },
+  { kind: 'health', x: -31, z: 6, respawn: 30 },
+  { kind: 'health', x: 14, z: 24, respawn: 30 },
+  { kind: 'health', x: 18, z: -16, respawn: 30 },
 ];
 
 // ---------- weapons ----------
@@ -166,26 +168,32 @@ export const BOSS = { ringEvery: [3.4, 2.8, 2.1], ringCount: [14, 18, 22], ringS
 export type Spawn = { id: EnemyId; shielded: boolean; pack?: number };
 
 /**
- * How a run gets harder: every number climbs by the same step each wave, from
- * gentle to more than you can handle, with no jump at any one wave.
+ * How a run gets harder. Everything follows one curve: 0 on wave 1, 1 on wave
+ * 20, bending gently upwards, so each wave is a little more than the last and
+ * none is a wall. These multiply each other, so small changes here go far.
  * `n` is the wave number, from 1.
  */
+const climb = (n: number) => Math.pow((Math.max(1, Math.min(n, 20)) - 1) / 19, 1.1);
 export const RAMP = {
   /** Multiplies every hit you take. */
-  damage: (n: number) => Math.min(3, 1 + (n - 1) * 0.09),
+  damage: (n: number) => 1 + climb(n) * 1.05,
   /** Multiplies enemy speed. */
-  speed: (n: number) => Math.min(1.8, 1.04 + (n - 1) * 0.045),
+  speed: (n: number) => 1.04 + climb(n) * 0.5,
   /** How far enemies aim ahead of you: 0 at where you are, 1 at where you'll be. */
-  lead: (n: number) => Math.min(0.9, (n - 1) * 0.09),
+  lead: (n: number) => climb(n) * 0.85,
   /** Seconds between arrivals. */
-  spawnGap: (n: number) => Math.max(0.2, 1.1 - (n - 1) * 0.085),
+  spawnGap: (n: number) => 1.1 - climb(n) * 0.8,
+  /** Most enemies alive at once; the rest of the wave waits its turn. */
+  alive: (n: number) => Math.round(8 + climb(n) * 26),
   /** Health you get back for clearing a wave. */
-  heal: (n: number) => Math.max(0, 20 - (n - 1) * 2),
+  heal: (n: number) => 20 - climb(n) * 15,
   /** Multiplies how long a health pad takes to come back. */
-  healthWait: (n: number) => Math.min(2.2, 1 + (n - 1) * 0.08),
+  healthWait: (n: number) => 1 + climb(n) * 0.7,
 };
-/** Most enemies alive at once; the rest of the wave waits its turn. */
-export const MAX_ALIVE = 36;
+
+/** What a wave can spend on enemies, and what each costs (a pack is four swarmers). */
+const budget = (n: number) => 3 + (n - 1) * 2.2 + (n - 1) ** 2 * 0.07;
+const COST = { pack: 1.6, sentinel: 1.6, brute: 3.5 };
 
 /**
  * What a wave spawns, in order. Types arrive one per wave (1 to 4); wave 5 of
@@ -195,7 +203,7 @@ export function waveSpawns(n: number): Spawn[] {
   const out: Spawn[] = [];
   const loop = Math.floor((n - 1) / 10);
   const cycle = ((n - 1) % 10) + 1;
-  const shieldChance = Math.min(0.5, Math.max(0, (n - 3) * 0.08));
+  const shieldChance = Math.min(0.5, Math.max(0, (n - 3) * 0.035));
   const add = (id: EnemyId, count: number) => {
     for (let i = 0; i < count; i++) out.push({ id, shielded: Math.random() < shieldChance });
   };
@@ -207,16 +215,22 @@ export function waveSpawns(n: number): Spawn[] {
     out.push({ id: 'boss', shielded: false });
     return out;
   }
+  // Spend the wave's budget: heavies first, drones with whatever is left, so
+  // the total climbs smoothly even as the mix changes.
+  let left = budget(n);
+  const buy = (share: number, cost: number, least = 0) => {
+    const count = Math.max(least, Math.floor((budget(n) * share) / cost));
+    left -= count * cost;
+    return count;
+  };
   if (cycle === 5) {
-    packs(6 + loop * 3, 4 + loop);
-    add('drone', 2 + loop * 2);
+    packs(buy(0.85, COST.pack + loop * 0.4), 4 + loop);
   } else {
-    const types = Math.min(4, n);
-    add('drone', 2 + n);
-    if (types >= 2) packs(1 + Math.floor(n / 2.5));
-    if (types >= 3) add('sentinel', Math.floor((n - 1) / 2));
-    if (types >= 4) add('brute', Math.max(1, Math.floor(n / 3)));
+    if (n >= 4) add('brute', buy(0.27, COST.brute, 1));
+    if (n >= 3) add('sentinel', buy(0.2, COST.sentinel, 1));
+    if (n >= 2) packs(buy(0.24, COST.pack, 1));
   }
+  add('drone', Math.max(1, Math.round(left)));
   // interleave so threats don't arrive grouped by type
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
