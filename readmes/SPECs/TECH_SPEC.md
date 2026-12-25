@@ -25,7 +25,7 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
 | Language | TypeScript | All first-party code is TS/TSX |
 | Styling | Tailwind CSS v4 | Theme tokens live in `app/globals.css` |
 | Animation | `motion` | Used for hero, nav, and section transitions |
-| WebGL | `ogl` | Drives the landing `RippleGrid` |
+| WebGL | `ogl`, `three` | `ogl` draws the home floor (`HorizonGrid`); `three` only loads for the arena game |
 | Content parsing | `gray-matter`, `remark`, `remark-gfm`, `remark-html` | Blog frontmatter + Markdown to HTML |
 | Icons | `lucide-react` | Navigation and resume mode controls |
 
@@ -46,8 +46,44 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
   Renders the landing page and structured data for the website/person.
 - `components/HeroSection.tsx`
   Renders the two-line hero title, descriptor line, CTAs, and fixed background layers.
-- `components/RippleGrid.tsx`
-  Uses `ogl` to render a shader grid, then maps pointer movement into shader uniforms while the floor perspective is applied in CSS.
+- `components/HorizonGrid.tsx` + `lib/horizonGrid.ts`
+  The home floor: one shaded plane at y = 0 under a real perspective camera
+  (`ogl`). The shader core (`GRID_SHADER_CORE`) lives in `lib/horizonGrid.ts` so
+  the arena draws a pixel-identical floor. Pointer hover pulses the grid, a
+  click sends a ring, a tap rings out on phones. On desktop (`pointer: fine`,
+  width ≥ 900) a press-and-hold of ~0.8s on the floor, or the P key, launches
+  the arena.
+- `hooks/useArena.ts`
+  Launches the arena over any page (desktop check, lazy download, teardown).
+  Used by the hero and by `ExperienceSection`, which has a hidden Arena button
+  left of the mode toggle, shown on hover or keyboard focus. `/arena` renders
+  the unchanged home hero with its own share card, canonical to `/`.
+- `components/arena/` (Grid Arena)
+  A small arena FPS, `three.js`, loaded with `import()` only on launch (the
+  hold starts the download). Phones never fetch it. `mountArena` takes the
+  grid's camera pose and shader time, mounts a fixed overlay (`.arena*` styles
+  in `globals.css`) that fades in over the hero, dives the camera to eye level
+  and hands back the same way; the hero text and its load animation are
+  untouched.
+  - `Arena.ts` simulation (fixed 120 Hz step; mouse look applied immediately)
+    and rendering. `window.__arena` exposes state for Playwright checks.
+  - `content.ts` map, pickups, weapons, enemies, power drops, chain tiers and
+    waves as data. Balance here. Waves introduce one enemy type each (1 drone,
+    2 swarmer packs, 3 sentinels, 4 brute); every 5th of ten is a swarm wave,
+    every 10th the Overseer boss alone; the cycle repeats harder after that.
+  - Scoring: the chain (kills without taking a hit; your own rocket doesn't
+    count) sets the multiplier and pays a power drop every 10. Multi-kills
+    within 1.1s, rail collaterals (kills from one shot id), airshots, core hits
+    on brute/boss, long shots, wave and flawless-wave bonuses. Last kill of a
+    wave runs the sim at 0.3x briefly.
+  - Run stats (`RunStats` in `hud.ts`) feed the Tab scoreboard, the pause menu
+    and the end screen; personal bests live in localStorage
+    `grid-arena-records` (`grid-arena-best` still holds the best score).
+  - `audio.ts` all sounds synthesised with Web Audio and rendered offline into
+    buffers once at launch; played through a compressor + convolution reverb.
+    Currently the lab's "Heavy" set, a stand-in until the owner's sound test.
+  - `hud.ts` HUD and menus as plain DOM, written only on change. The end
+    screen's charts are inline SVG strings.
 
 ### Experience route
 
