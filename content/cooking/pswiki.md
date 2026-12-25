@@ -5,6 +5,11 @@ date: 2026-04-11
 status: early
 stack: [React 19, Tailwind v4, FastAPI, LiteLLM, D3]
 repo: https://github.com/Paymanshus/pswiki
+thumbnail:
+  src: /cooking/pswiki/thumb.webp
+  alt: "A loose pile of raw notes becomes one tidy wiki page, with three red links running out to related pages. Illustration, not a screenshot."
+  width: 1600
+  height: 900
 ---
 
 Karpathy's LLM wiki idea: hand a model your pile of raw notes and let it compile a proper,

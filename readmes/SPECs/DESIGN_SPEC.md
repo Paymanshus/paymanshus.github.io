@@ -286,7 +286,7 @@ A grid of project cards; each card opens into a large detail view that carries t
 
 ### Visuals for projects with no UI
 
-Made with the `ps-redblack-visuals` skill at site fidelity: black ground, structural greys, one red idea. CereBro's traces a single r/nvidia opinion in red through a field of 41 into a 23-pro / 18-con ledger, and stays as its detail-view hero after real screenshots arrive. Keep graphic text at 30px or more on the 1200×675 canvas so it stays legible at phone card width.
+Made with the `ps-redblack-visuals` skill at site fidelity: black ground, structural greys, one red idea. CereBro's traces a single r/nvidia opinion in red through a field of 41 into a 23-pro / 18-con ledger, and stays as its detail-view hero after real screenshots arrive. WatchlistXplore (5 picks lit in a grid of 150), PS-LLMWiki (the links on a compiled page) and Second Voice (the one voice in the fallback chain that speaks) use the same recipe as first versions; the first two can give way to real screenshots. Keep graphic text at 30px or more on the 1200×675 canvas so it stays legible at phone card width.
 
 No demo videos or motion graphics yet; they are a later pass.
 

@@ -226,7 +226,7 @@ Media lives in `public/cooking/<slug>/` as WebP. Convert source images with
 `node scripts/optimize-cooking-media.mjs <in> <out.webp> [maxW] [maxH]`. It
 prints the final pixel size to copy into frontmatter. It is not part of the
 build. For projects with no UI to screenshot, the thumbnail is a graphic made
-with the `ps-redblack-visuals` skill (CereBro's is the first), rendered to PNG
+with the `ps-redblack-visuals` skill (CereBro, WatchlistXplore, PS-LLMWiki, Second Voice), rendered to PNG
 and then converted with the same script.
 
 ## Typography Implementation
