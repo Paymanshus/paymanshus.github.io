@@ -81,6 +81,7 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
     `grid-arena-records` (`grid-arena-best` still holds the best score).
   - `audio.ts` all sounds synthesised with Web Audio and rendered offline into
     buffers once at launch; played through a compressor + convolution reverb.
+    Currently the lab's "Heavy" set, a stand-in until the owner's sound test.
   - `hud.ts` HUD and menus as plain DOM, written only on change. The end
     screen's charts are inline SVG strings.
 
