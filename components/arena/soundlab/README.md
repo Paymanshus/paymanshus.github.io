@@ -9,9 +9,9 @@ Run: `npm run dev`, open `http://localhost:3000/arena/sound-lab/`.
 
 | Column | What it is | Cost | Verdict so far |
 | --- | --- | --- | --- |
-| v2 · layered synth | `audio.ts` as the game ships it | 0 KB, ~300 ms CPU at load | Good placeholder. Clean, a bit "synthy". |
+| v2 · layered synth | the game's original set, kept in `v2.ts` | 0 KB, ~300 ms CPU at load | Good placeholder. Clean, a bit "synthy". |
 | Retro crush | v2 rendered at 11,025 Hz / 8-bit (Doom's sample format) | same | Instant period grit. Cheap trick worth keeping as an option. |
-| v3 · heavy synth | lower, dirtier recipes written for the lab | same | Closer to Doom weight; still synthetic. |
+| v3 · heavy synth | `audio.ts`: lower, dirtier recipes, in the game for now | same | Closer to Doom weight; still synthetic. |
 | ZzFX | 20-number arrays, ~1 KB synth | ~1 KB | Very 8-bit/arcade. Good for UI blips, thin for guns. |
 | One column per sample set | files listed in `public/sfx-lab/manifest.json` | 5–40 KB per sound as .ogg | The only route to "real" weapon sounds. |
 | Your file | anything dropped on a row | — | Quick audition, not saved. |

@@ -2,9 +2,9 @@
  * Sound lab engine: renders the same list of game sounds through several
  * methods so they can be compared side by side.
  *
- *   v2      the layered Web Audio recipes the game ships (audio.ts)
+ *   v2      the game's original layered Web Audio recipes (v2.ts)
  *   retro   the same recipes rendered at Doom's 11 kHz / 8-bit format
- *   v3      a heavier, lower, dirtier recipe set written for this lab
+ *   v3      the heavier set the game plays for now (audio.ts)
  *   zzfx    ZzFX one-liners (the 1 KB synth js13k games use)
  *   src:*   one column per sample set in public/sfx-lab/manifest.json
  *           (CC0 recordings, AI generations)
@@ -14,7 +14,8 @@
  * through an optional copy of the game's bus (reverb send + compressor).
  */
 
-import { MIX, RECIPES, SR, noise, shaper, tone, type Recipe, type SoundName } from '../audio';
+import { RECIPES, SR, noise, shaper, tone, type Recipe, type SoundName } from '../audio';
+import { V2_MIX, V2_RECIPES } from './v2';
 
 /** Built-in methods, `drop` (a file dropped on the row) or `src:<id>` (a sample set from the manifest). */
 export type MethodId = 'v2' | 'retro' | 'v3' | 'zzfx' | 'drop' | `src:${string}`;
@@ -22,9 +23,9 @@ export type MethodId = 'v2' | 'retro' | 'v3' | 'zzfx' | 'drop' | `src:${string}`
 export type Method = { id: MethodId; label: string; blurb: string };
 
 export const METHODS: Method[] = [
-  { id: 'v2', label: 'v2 · layered synth', blurb: 'What the game plays today. Web Audio layers: crack + noise body + sub thump, saturated.' },
+  { id: 'v2', label: 'v2 · layered synth', blurb: 'The game’s original set. Web Audio layers: crack + noise body + sub thump, saturated.' },
   { id: 'retro', label: 'Retro crush', blurb: 'The v2 recipes squeezed to 11,025 Hz / 8-bit, the format Doom shipped its sounds in.' },
-  { id: 'v3', label: 'v3 · heavy synth', blurb: 'New recipes for this lab: lower, dirtier, more room slap, no pitched beeps on mechanics.' },
+  { id: 'v3', label: 'v3 · heavy synth', blurb: 'In the game for now, until the listening test. Lower, dirtier, more room slap, no pitched beeps on mechanics.' },
   { id: 'zzfx', label: 'ZzFX', blurb: 'One array of 20 numbers per sound, ~1 KB synth. Hand-tuned here; refine at killedbyapixel.github.io/ZzFX.' },
 ];
 
@@ -96,167 +97,8 @@ const OLD_PUMP: Recipe = {
   },
 };
 
-const v2Recipe = (id: LabSound): Recipe | null => (id === 'shotgunOldPump' ? OLD_PUMP : RECIPES[id] ?? null);
-
-// ---------- v3: heavier recipes ----------
-const V3: Partial<Record<LabSound, Recipe>> = {
-  blaster: {
-    dur: 0.35,
-    build: (c, out) => {
-      const d = shaper(c, 3);
-      d.connect(out);
-      noise(c, d, { dur: 0.015, peak: 0.8, type: 'highpass', f0: 3000 });
-      tone(c, d, { dur: 0.12, peak: 0.35, type: 'sawtooth', f0: 900, f1: 220, lp: 3000 });
-      noise(c, d, { dur: 0.14, peak: 0.6, type: 'bandpass', f0: 1800, f1: 500, q: 2 });
-      tone(c, d, { dur: 0.12, peak: 1, f0: 140, f1: 55 });
-    },
-  },
-  shotgun: {
-    dur: 1.0,
-    build: (c, out) => {
-      const d = shaper(c, 6);
-      d.connect(out);
-      noise(c, d, { dur: 0.02, peak: 1, type: 'highpass', f0: 1500 });
-      noise(c, d, { dur: 0.55, peak: 1, f0: 5000, f1: 400 });
-      noise(c, d, { dur: 0.5, peak: 0.9, brown: true, f0: 700, f1: 90 });
-      tone(c, d, { dur: 0.35, peak: 1.4, f0: 90, f1: 28 });
-      noise(c, out, { t0: 0.09, dur: 0.3, peak: 0.22, f0: 2500, f1: 300 }); // room slap
-      noise(c, out, { t0: 0.5, dur: 0.03, peak: 0.3, type: 'bandpass', f0: 600, q: 1 });
-      tone(c, out, { t0: 0.5, dur: 0.06, peak: 0.3, f0: 150, f1: 90 });
-      noise(c, out, { t0: 0.63, dur: 0.03, peak: 0.36, type: 'bandpass', f0: 500, q: 1 });
-      tone(c, out, { t0: 0.63, dur: 0.07, peak: 0.34, f0: 130, f1: 80 });
-    },
-  },
-  rocket: {
-    dur: 0.9,
-    build: (c, out) => {
-      const d = shaper(c, 3);
-      d.connect(out);
-      tone(c, d, { dur: 0.3, peak: 1.1, f0: 70, f1: 35 });
-      noise(c, d, { dur: 0.05, peak: 0.7, type: 'highpass', f0: 1200 });
-      noise(c, d, { dur: 0.8, peak: 0.7, brown: true, type: 'bandpass', f0: 250, f1: 1500, q: 0.8, attack: 0.03 });
-    },
-  },
-  explosion: {
-    dur: 2.2,
-    build: (c, out) => {
-      const d = shaper(c, 7);
-      d.connect(out);
-      noise(c, d, { dur: 0.04, peak: 1, type: 'highpass', f0: 600 });
-      noise(c, d, { dur: 1.4, peak: 0.9, f0: 2500, f1: 80 });
-      noise(c, d, { dur: 2.0, peak: 1, brown: true, f0: 500, f1: 50 });
-      tone(c, d, { dur: 1.2, peak: 1.6, f0: 55, f1: 20 });
-      for (let i = 0; i < 22; i++) {
-        const t = Math.pow(Math.random(), 1.6) * 1.3 + 0.08;
-        noise(c, out, { t0: t, dur: 0.015, peak: 0.18 * (1 - t / 1.4), type: 'bandpass', f0: 900 + Math.random() * 2200, q: 2 });
-      }
-    },
-  },
-  rail: {
-    dur: 1.0,
-    build: (c, out) => {
-      const d = shaper(c, 2.5);
-      d.connect(out);
-      noise(c, d, { dur: 0.04, peak: 0.8, type: 'bandpass', f0: 3000, q: 1 });
-      tone(c, d, { dur: 0.35, peak: 0.5, type: 'sawtooth', f0: 1800, f1: 60, lp: 3500 });
-      tone(c, d, { dur: 0.3, peak: 1, f0: 70, f1: 30 });
-      tone(c, out, { dur: 0.6, peak: 0.05, f0: 2200 });
-    },
-  },
-  hit: {
-    dur: 0.1,
-    build: (c, out) => {
-      noise(c, out, { dur: 0.03, peak: 0.7, type: 'bandpass', f0: 1200, q: 1 });
-      tone(c, out, { dur: 0.05, peak: 0.4, f0: 300, f1: 120 });
-    },
-  },
-  crit: {
-    dur: 0.25,
-    build: (c, out) => {
-      noise(c, out, { dur: 0.03, peak: 0.7, type: 'bandpass', f0: 1200, q: 1 });
-      tone(c, out, { dur: 0.05, peak: 0.4, f0: 300, f1: 120 });
-      tone(c, out, { dur: 0.12, peak: 0.12, type: 'triangle', f0: 1400 });
-    },
-  },
-  kill: {
-    dur: 0.9,
-    build: (c, out) => {
-      const d = shaper(c, 7);
-      d.connect(out);
-      noise(c, d, { dur: 0.6, peak: 1, f0: 1800, f1: 120 });
-      noise(c, d, { dur: 0.7, peak: 0.8, brown: true, f0: 600, f1: 80 });
-      tone(c, d, { dur: 0.5, peak: 1, f0: 90, f1: 25 });
-      tone(c, d, { dur: 0.45, peak: 0.3, type: 'square', f0: 180, f1: 40, lp: 900 });
-    },
-  },
-  shieldHit: {
-    dur: 0.25,
-    build: (c, out) => {
-      noise(c, out, { dur: 0.03, peak: 0.3, type: 'highpass', f0: 2500 });
-      tone(c, out, { dur: 0.15, peak: 0.15, f0: 400 });
-      tone(c, out, { dur: 0.1, peak: 0.08, f0: 980 });
-    },
-  },
-  shieldBreak: {
-    dur: 0.8,
-    build: (c, out) => {
-      noise(c, out, { dur: 0.45, peak: 0.6, type: 'highpass', f0: 3000, f1: 900 });
-      for (let i = 0; i < 10; i++) {
-        tone(c, out, { t0: Math.random() * 0.2, dur: 0.12 + Math.random() * 0.2, peak: 0.06, f0: 900 + Math.random() * 1600 });
-      }
-      tone(c, out, { dur: 0.3, peak: 0.6, f0: 120, f1: 40 });
-    },
-  },
-  enemyShot: {
-    dur: 0.45,
-    build: (c, out) => {
-      noise(c, out, { dur: 0.35, peak: 0.5, brown: true, type: 'bandpass', f0: 600, f1: 300, q: 1.2, attack: 0.02 });
-      tone(c, out, { dur: 0.3, peak: 0.25, type: 'sawtooth', f0: 300, f1: 150, lp: 900 });
-    },
-  },
-  hurt: {
-    dur: 0.45,
-    build: (c, out) => {
-      const d = shaper(c, 4);
-      d.connect(out);
-      noise(c, d, { dur: 0.3, peak: 1, brown: true, f0: 400, f1: 120 });
-      tone(c, d, { dur: 0.35, peak: 1, f0: 95, f1: 45 });
-      tone(c, d, { dur: 0.25, peak: 0.2, type: 'sawtooth', f0: 160, f1: 80, lp: 600 });
-    },
-  },
-  jump: {
-    dur: 0.12,
-    build: (c, out) => noise(c, out, { dur: 0.08, peak: 0.1, type: 'bandpass', f0: 500, f1: 900, q: 1 }),
-  },
-  land: {
-    dur: 0.2,
-    build: (c, out) => {
-      noise(c, out, { dur: 0.12, peak: 0.6, brown: true, f0: 250 });
-      tone(c, out, { dur: 0.15, peak: 0.7, f0: 65, f1: 35 });
-    },
-  },
-  pickup: {
-    dur: 0.3,
-    build: (c, out) => {
-      noise(c, out, { dur: 0.03, peak: 0.4, type: 'bandpass', f0: 2500, q: 3 });
-      tone(c, out, { dur: 0.08, peak: 0.15, type: 'triangle', f0: 660 });
-      tone(c, out, { t0: 0.06, dur: 0.12, peak: 0.12, type: 'triangle', f0: 990 });
-    },
-  },
-  powerdown: {
-    dur: 0.4,
-    build: (c, out) => tone(c, out, { dur: 0.3, peak: 0.15, type: 'triangle', f0: 440, f1: 220 }),
-  },
-  wave: {
-    dur: 1.8,
-    build: (c, out) => {
-      tone(c, out, { dur: 1.6, peak: 0.3, type: 'sawtooth', f0: 41, lp: 300, attack: 0.3 });
-      tone(c, out, { dur: 1.6, peak: 0.22, type: 'sawtooth', f0: 61.7, lp: 300, attack: 0.3 });
-      noise(c, out, { dur: 0.05, peak: 0.7, type: 'bandpass', f0: 800, q: 1.5 });
-      tone(c, out, { dur: 0.4, peak: 0.8, f0: 80, f1: 30 });
-    },
-  },
-};
+const v2Recipe = (id: LabSound): Recipe | null => (id === 'shotgunOldPump' ? OLD_PUMP : V2_RECIPES[id] ?? null);
+const v3Recipe = (id: LabSound): Recipe | null => (id === 'shotgunOldPump' ? null : RECIPES[id]);
 
 // ---------- ZzFX: [volume, randomness, frequency, attack, sustain, release, shape, shapeCurve, slide,
 //   deltaSlide, pitchJump, pitchJumpTime, repeatTime, noise, modulation, bitCrush, delay, sustainVolume,
@@ -400,7 +242,7 @@ export function createLab() {
         const r = v2Recipe(id);
         if (r) p = renderRecipe(r, 11025, 8);
       } else if (method === 'v3') {
-        const r = V3[id];
+        const r = v3Recipe(id);
         if (r) p = renderRecipe(r, SR, null);
       } else if (method === 'zzfx') {
         const z = ZZFX_PARAMS[id];
@@ -413,7 +255,7 @@ export function createLab() {
 
   function has(method: MethodId, id: LabSound) {
     if (method === 'v2' || method === 'retro') return !!v2Recipe(id);
-    if (method === 'v3') return !!V3[id];
+    if (method === 'v3') return !!v3Recipe(id);
     if (method === 'zzfx') return !!ZZFX_PARAMS[id];
     if (method === 'drop') return custom.has(id);
     return !!sampleUrl(method, id);
@@ -450,7 +292,7 @@ export function createLab() {
     src.playbackRate.value = 1 + (Math.random() * 2 - 1) * o.vary;
     const g = ac.createGain();
     const mixId = (id === 'shotgunOldPump' ? 'shotgun' : id) as SoundName;
-    const mix = MIX[mixId] ?? {};
+    const mix = V2_MIX[mixId] ?? {};
     g.gain.value = (mix.gain ?? 0.6) * match;
     src.connect(g);
     if (o.gameMix) {

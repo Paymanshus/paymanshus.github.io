@@ -24,7 +24,7 @@ function available(m: MethodId, id: LabSound, sources: SampleSource[], files: Pa
   if (m === 'drop') return !!files[id];
   if (m.startsWith('src:')) return !!sources.find((s) => `src:${s.id}` === m)?.files[id];
   if (m === 'v2' || m === 'retro') return ALL_SOUNDS.has(id);
-  if (m === 'v3') return id !== 'shotgunOldPump' && id !== 'launch';
+  if (m === 'v3') return id !== 'shotgunOldPump';
   return !!ZZFX_PARAMS[id];
 }
 
