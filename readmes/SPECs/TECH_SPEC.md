@@ -53,6 +53,11 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
   click sends a ring, a tap rings out on phones. On desktop (`pointer: fine`,
   width ≥ 900) a press-and-hold of ~0.8s on the floor, or the P key, launches
   the arena.
+- `hooks/useArena.ts`
+  Launches the arena over any page (desktop check, lazy download, teardown).
+  Used by the hero and by `ExperienceSection`, which has a hidden Arena button
+  left of the mode toggle, shown on hover or keyboard focus. `/arena` renders
+  the unchanged home hero with its own share card, canonical to `/`.
 - `components/arena/` (Grid Arena)
   A small arena FPS, `three.js`, loaded with `import()` only on launch (the
   hold starts the download). Phones never fetch it. `mountArena` takes the

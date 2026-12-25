@@ -3,8 +3,9 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { FileText, Terminal, Mic } from 'lucide-react';
+import { Crosshair, FileText, Terminal, Mic } from 'lucide-react';
 import { sectionTimer, trackEvent } from '@/lib/analytics';
+import { useArena } from '@/hooks/useArena';
 import { useSectionView } from '@/hooks/useSectionView';
 
 type ResumeMode = 'pdf' | 'chat' | 'voice';
@@ -47,6 +48,11 @@ export default function ExperienceSection() {
   const [isPending, startTransition] = useTransition();
   const sectionRef = useSectionView<HTMLDivElement>('experience');
   const panelRef = useRef<HTMLDivElement>(null);
+  const arena = useArena({
+    // Leaving the voice tab ends a live call, so the mic isn't open during the
+    // game (and Esc there doesn't hang up by surprise).
+    onStart: () => setMode((m) => (m === 'voice' ? 'chat' : m)),
+  });
 
   // One timer section per resume mode, so "time in voice" is separable from
   // "time on /experience". Only the active mode's clock runs.
@@ -78,6 +84,23 @@ export default function ExperienceSection() {
         
         {/* Pill Toggle */}
         <div className="flex w-full sm:w-auto bg-surface border border-border rounded-full p-1 relative">
+          {/* Easter egg: a way into Grid Arena that only shows when the mouse
+              crosses the space left of the toggle (or on keyboard focus). */}
+          {arena.canLaunch && (
+            <div
+              onMouseEnter={arena.preload}
+              className="group absolute -inset-y-8 right-full flex w-48 items-center justify-end pr-3"
+            >
+              <button
+                type="button"
+                onClick={() => void arena.launch()}
+                className="flex items-center gap-2 rounded-full border border-brand-red/50 px-5 py-2 font-mono text-xs uppercase tracking-widest text-brand-red opacity-0 transition-opacity duration-300 hover:border-brand-red focus-visible:opacity-100 group-hover:opacity-100"
+              >
+                <Crosshair className="h-3 w-3" />
+                Arena
+              </button>
+            </div>
+          )}
           {(['pdf', 'chat', 'voice'] as ResumeMode[]).map((m) => (
             <button
               key={m}

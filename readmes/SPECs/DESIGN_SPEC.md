@@ -191,8 +191,11 @@ index it (GSC, Nov 2026). Keep them quiet so the name stays the focus.
 
 ### Grid Arena (hidden game)
 
-- Entry is deliberate and unlabelled: hold on the floor (~0.8s) or press P,
-  desktop only. Nothing on the page advertises it; the hero copy is unchanged.
+- Entry on the home page is deliberate and unlabelled: hold on the floor
+  (~0.8s) or press P, desktop only. The game is an easter egg: the hero's copy
+  and buttons never change for it, on `/` or `/arena`.
+- `/experience` has an Arena pill left of the mode toggle, invisible until the
+  mouse crosses that area (or it gets keyboard focus).
 - Black and red only. Hierarchy comes from geometry, not colour: tall pillars
   are hollow red edges; blocks you can stand on carry a dark-red fill and an
   inset outline on top; enemies gain faces as they gain threat (tetrahedron
