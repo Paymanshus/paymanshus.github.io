@@ -83,9 +83,10 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
   - Run stats (`RunStats` in `hud.ts`) feed the Tab scoreboard, the pause menu
     and the end screen; personal bests live in localStorage
     `grid-arena-records` (`grid-arena-best` still holds the best score).
-  - `audio.ts` all sounds synthesised with Web Audio and rendered offline into
-    buffers once at launch; played through a compressor + convolution reverb.
-    Currently the lab's "Heavy" set, a stand-in until the owner's sound test.
+  - `audio.ts` plays one small mp3 per effect from `public/arena/sfx/` (about
+    280 KB, fetched on launch intent) through a compressor + convolution
+    reverb. The owner picked every clip by ear; `components/arena/SOUNDS.md`
+    lists sources, prompts and licences. Levels live in `MIX`.
   - `hud.ts` HUD and menus as plain DOM, written only on change. The end
     screen's charts are inline SVG strings.
 
