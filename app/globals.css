@@ -455,6 +455,11 @@
 .arena-settings label { display: flex; flex-direction: column; gap: 8px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-text-secondary); }
 .arena-settings label span { display: flex; justify-content: space-between; }
 .arena-settings input[type="range"] { width: 100%; accent-color: var(--color-brand-red); cursor: pointer; }
+.arena-switches { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.arena-switches button { display: flex; justify-content: space-between; min-height: 40px; align-items: center; padding: 0 12px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; }
+.arena-switches button[aria-checked="true"] { border-color: var(--color-brand-red); color: var(--color-text-primary); }
+.arena-switches button:hover { border-color: var(--color-text-secondary); }
+.arena-switches button:focus-visible { outline: 2px solid var(--color-brand-red); outline-offset: 2px; }
 .arena-settings small { font-size: 11px; line-height: 1.6; color: var(--color-text-secondary); opacity: 0.8; }
 .arena-lockhint { position: absolute; left: 0; right: 0; top: calc(50% + 44px); text-align: center; font-size: 10px; letter-spacing: 0.2em; color: var(--color-text-secondary); text-shadow: 0 0 6px #000; opacity: 0; transition: opacity 0.4s; }
 .arena[data-state="play"][data-locked="no"] .arena-lockhint { opacity: 1; }

@@ -49,3 +49,20 @@ hurt also have a short synthetic low thump underneath.
 ## Kenney
 
 `explosion` is from Kenney's sci-fi sound packs (CC0).
+
+## Music
+
+The two tracks in `public/arena/music/` (44.1 kHz stereo), played by `music.ts`.
+Made with Stable Audio 3, `medium` model, `same-l` decoder, 45 s, 8 steps, same
+licence as above. The owner picked them on 2026-12-25.
+
+| Track | Prompt | Seed |
+| --- | --- | --- |
+| fight | Instrumental industrial metal and dark synthwave, 130 BPM, D minor, tight palm-muted drop-tuned guitar chugs, punchy modern metal drums, heavy analog synth bass, short catchy riff, groovy, video game arena combat | 1 |
+| calm | Dark industrial ambient, D minor, low drone, distant metallic hits, slow pulsing sub bass, tense, sparse, no drums, before the battle | 1 |
+
+Each plays its opening once, then repeats a stretch where the track already
+repeats itself: 12 bars (22.153 s) for `fight`, 22.59 s for `calm`. The seam is
+crossfaded into the file, and the file continues 0.3 s past it, so the loop
+points in `TRACKS` stay clean whatever padding a browser adds. To swap a track,
+bake the same kind of seam and update its loop points and gain.

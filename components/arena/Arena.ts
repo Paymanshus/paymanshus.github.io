@@ -23,6 +23,7 @@ import {
   type Vec3,
 } from '@/lib/horizonGrid';
 import { createArenaAudio, type SoundName } from './audio';
+import { createArenaMusic } from './music';
 import {
   ARENA_HALF,
   BOSS,
@@ -139,7 +140,16 @@ export function mountArena(opts: { pose: ArenaPose; onExit: () => void }): Arena
   const hud = createHud(root);
   requestAnimationFrame(() => root.classList.add('arena-in'));
 
+  const settings = loadSettings();
   const audio = createArenaAudio();
+  const music = createArenaMusic(audio.bus);
+  const applySound = () => {
+    audio.setVolume(settings.volume);
+    audio.setOn(settings.sounds);
+    music.setOn(settings.music);
+    hud.switches(settings);
+  };
+  applySound();
   audio.resume();
   audio.play('launch');
 
@@ -632,7 +642,14 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   const setState = (s: State) => {
     game.state = s;
     root.dataset.state = s;
+    syncMusic();
   };
+  /** The drone everywhere except inside a wave. A new wave starts its track over. */
+  function syncMusic(newWave = false) {
+    if (game.state === 'exiting') music.play('off', { fade: EXIT_TIME });
+    else if (game.state === 'play' && game.inWave) music.play('fight', { fade: newWave ? 0.05 : 0.4, restart: newWave });
+    else music.play('calm', { fade: 1.2 });
+  }
 
   // ---------- input ----------
   // Three ways to play, all live at once: mouse captured (pointer lock), mouse
@@ -640,12 +657,11 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   // alone (arrows aim, right shift / F fire). Nothing has to be chosen.
   const keys = new Set<string>();
   const FIRE_KEYS = ['ShiftRight', 'KeyF'];
-  const settings = loadSettings();
-  audio.setVolume(settings.volume);
-  hud.settings(settings, (s) => {
-    audio.setVolume(s.volume);
-    saveSettings(s);
-  });
+  const saveSound = () => {
+    applySound();
+    saveSettings(settings);
+  };
+  hud.settings(settings, saveSound);
   let lockWanted = false;
   let turnHeld = 0;
   let usedKeysToAim = false;
@@ -694,8 +710,8 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     // after the pause it caused, so ignore an Esc right after pausing.
     else if (e.code === 'Escape' && game.state === 'paused' && game.t - game.pausedAt > 0.3) resume();
     else if (e.code === 'KeyM') {
-      audio.setMuted(!audio.muted());
-      hud.set('sound', audio.muted() ? 'off' : 'on');
+      settings.music = settings.sounds = !(settings.music || settings.sounds);
+      saveSound();
     } else if ((e.code === 'KeyR' || e.code === 'Enter') && game.state === 'over' && !isTyping(e.target)) restart();
     else if (e.code === 'Enter' && game.state === 'paused' && !isTyping(e.target)) resume();
   };
@@ -739,6 +755,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     if (game.state === 'play') pause();
   };
   const onVisibility = () => {
+    music.setHidden(document.hidden);
     if (document.hidden && game.state === 'play') pause();
   };
   window.addEventListener('keydown', onKeyDown);
@@ -759,6 +776,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     return tmp3.dot(right) * 0.8;
   };
   const sfx = (name: SoundName, at?: THREE.Vector3, gain = 1, vary = 0) => {
+    if (name === 'explosion' && settings.sounds) music.duck();
     if (!at) return audio.play(name, { gain, vary });
     const d = at.distanceTo(player.pos);
     audio.play(name, { pan: panOf(at), gain: gain * Math.max(0.15, 1 - d / 60), vary });
@@ -1553,6 +1571,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     if (enemies.length === 0 && game.queue.length === 0) {
       if (game.inWave) {
         game.inWave = false;
+        syncMusic();
         game.waveTimer = 3.2;
         if (game.wave > 0) {
           const bonus = game.wave * 100;
@@ -1573,6 +1592,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       if (game.waveTimer <= 0) {
         game.wave++;
         game.inWave = true;
+        syncMusic(true);
         game.waveHits = 0;
         game.queue = waveSpawns(game.wave);
         game.spawnTimer = 0;
@@ -1907,6 +1927,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       return game.state;
     },
     game,
+    music: audio.bus,
     player,
     enemies: () => enemies.map((e) => ({ id: e.def.id, pos: e.g.position.clone(), shield: e.shield, hp: e.hp, coreY: e.def.coreY })),
     setWeapon,
