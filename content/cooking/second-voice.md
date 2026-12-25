@@ -6,7 +6,7 @@ status: building
 stack: [Expo, React Native, expo-sqlite, Zustand, Cartesia, ElevenLabs]
 thumbnail:
   src: /cooking/second-voice/thumb.webp
-  alt: "Four voices tried in order: the cache and Cartesia stay silent, ElevenLabs speaks in red, and the phone's built-in voice waits as backup. Illustration of the fallback, not a screenshot."
+  alt: "Never quiet: the cache has no match, so Cartesia speaks, with ElevenLabs and the phone's built-in voice waiting behind it. Illustration, not a screenshot."
   width: 1600
   height: 900
 ---
