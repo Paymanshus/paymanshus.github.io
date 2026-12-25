@@ -31,13 +31,15 @@ import {
   ENEMIES,
   ENEMY_SHIELD,
   MAP,
+  MAX_ALIVE,
   MAX_DROPS,
   PADS,
   POWERS,
   POWER_DROP_LIFE,
+  RAMP,
   ROCKET,
+  SHIELDED_SCORE,
   WEAPONS,
-  waveIntro,
   waveSpawns,
   type EnemyDef,
   type EnemyId,
@@ -47,7 +49,8 @@ import {
   type WeaponDef,
   type WeaponId,
 } from './content';
-import { createHud, multiName, newStats, type Records } from './hud';
+import { createHud, newStats, type Records } from './hud';
+import { LESSONS, POWER_ICONS, type MedalId } from './icons';
 import { loadSettings, saveSettings } from './settings';
 
 export type ArenaPose = { position: Vec3; target: Vec3; time: number; impacts: number[] };
@@ -73,6 +76,8 @@ const EXIT_TIME = 1.3;
 const SENS = 0.0022;
 const TURN_RATE = 2.6;
 const PITCH_RATE = 1.7;
+const LESSON_MIN = 1.4; // each control stays up at least this long
+const LESSON_MAX = 6; // and moves on by itself after this
 
 const RED = new THREE.Color().setRGB(...GRID_RED, THREE.SRGBColorSpace);
 const BG = new THREE.Color().setRGB(...GRID_BG, THREE.SRGBColorSpace);
@@ -105,6 +110,8 @@ type Enemy = {
   parts: THREE.Object3D[];
   maxHp: number;
   maxShield: number;
+  /** Score multiplier: shielded enemies are worth more. */
+  worth: number;
   phase: number;
   ringT: number;
   summonT: number;
@@ -470,46 +477,42 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
   });
 
   // ---------- power drops ----------
-  // Each power is its own shape (children spin at different rates), over a
-  // beacon line so a drop reads from across the arena.
-  const lineGeo = (pts: number[]) => {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    return geo;
-  };
-  const beaconGeo = lineGeo([0, -1, 0, 0, 2.6, 0]);
+  // A solid icon on a dark plate that always faces you, in a turning hexagon,
+  // standing in a column of light so a drop reads from across the arena.
+  const iconMat = new THREE.MeshBasicMaterial({ color: RED, side: THREE.DoubleSide });
+  const plateMat = new THREE.MeshBasicMaterial({ color: 0x0a0202, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+  const beamMat = new THREE.MeshBasicMaterial({ color: RED, side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false });
+  const beamCol = new THREE.CylinderGeometry(0.22, 0.4, 9, 6, 1, true).translate(0, 3.35, 0);
+  {
+    // bright at the foot, gone at the top (additive, so black is nothing)
+    const pos = beamCol.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) col.fill(pos.getY(i) < 0 ? 1 : 0, i * 3, i * 3 + 3);
+    beamCol.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  const plateGeo = new THREE.CircleGeometry(0.82, 6);
+  const powerGeo = new Map<PowerId, THREE.BufferGeometry>();
+  for (const id of Object.keys(POWERS) as PowerId[]) {
+    const { solid, holes = [] } = POWER_ICONS[id];
+    const at = (p: [number, number][]) => p.map(([x, y]) => new THREE.Vector2((x - 12) / 22, (12 - y) / 22));
+    const shapes = solid.map((p) => new THREE.Shape(at(p)));
+    for (const h of holes) shapes[0].holes.push(new THREE.Path(at(h)));
+    powerGeo.set(id, new THREE.ShapeGeometry(shapes));
+  }
+  /** children[0] turns to face you; its second child, the frame, spins. */
   const powerItem = (id: PowerId) => {
     const g = new THREE.Group();
-    const spin = new THREE.Group();
-    g.add(spin);
-    switch (id) {
-      case 'triple':
-        for (let i = 0; i < 3; i++) {
-          const t = circle(0.24 + i * 0.13, edgeStrong, 3);
-          t.rotation.x = Math.PI / 2;
-          spin.add(t);
-        }
-        break;
-      case 'invuln':
-        spin.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.5, 0)), edgeStrong));
-        spin.add(edged(new THREE.BoxGeometry(0.34, 0.34, 0.34), darkFill, edgeStrong));
-        break;
-      case 'haste':
-        for (let i = 0; i < 2; i++) {
-          const v = new THREE.LineSegments(lineGeo([-0.3, 0.18, 0, 0, -0.12, 0, 0, -0.12, 0, 0.3, 0.18, 0]), edgeStrong);
-          v.position.y = i * 0.24 - 0.06;
-          spin.add(v);
-        }
-        break;
-      case 'leech': {
-        const c = circle(0.42, edgeStrong, 24);
-        c.rotation.x = Math.PI / 2;
-        spin.add(c);
-        spin.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), solidRed));
-        break;
-      }
-    }
-    g.add(new THREE.LineSegments(beaconGeo, edgeSoft));
+    const face = new THREE.Group();
+    const icon = new THREE.Mesh(powerGeo.get(id)!, iconMat);
+    icon.position.z = 0.04;
+    const frame = circle(0.95, edgeStrong, 6).rotateX(Math.PI / 2);
+    const frameSpin = new THREE.Group();
+    frameSpin.add(frame);
+    face.add(icon, frameSpin, new THREE.Mesh(plateGeo, plateMat));
+    g.add(face, new THREE.Mesh(beamCol, beamMat));
+    const foot = circle(0.95, edgeSoft, 6);
+    foot.position.y = -1.15;
+    g.add(foot);
     return g;
   };
   const drops: Drop[] = [];
@@ -596,7 +599,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     /** Kills per shot id, for collaterals. Only the last few shots matter. */
     shotKills: new Map<number, number>(),
     hitShots: new Set<number>(),
-    powers: { triple: 0, invuln: 0, haste: 0, leech: 0 } as Record<PowerId, number>,
+    powers: { triple: 0, invuln: 0, haste: 0, leech: 0, ghost: 0 } as Record<PowerId, number>,
     slowmo: 0,
     waveHits: 0,
     pausedAt: 0,
@@ -610,7 +613,10 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     cool: 0,
     switchT: 0,
     firing: false,
-    helpShown: true,
+    /** First-launch controls: which lesson is up, for how long, and whether it's been done. */
+    lesson: 0,
+    lessonT: 0,
+    lessonDone: false,
     fov: camera.fov,
   };
   let stats = newStats();
@@ -794,6 +800,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       sfx('shieldHit', undefined, 0.6, 0.1);
       return;
     }
+    dmg *= self ? 1 : RAMP.damage(game.wave);
     const absorbed = Math.min(player.armor, dmg * (2 / 3));
     player.armor -= absorbed;
     player.hp = Math.max(0, player.hp - (dmg - absorbed));
@@ -814,6 +821,16 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       }
     }
     if (player.hp <= 0) gameOver();
+  };
+
+  let lastMedal = -1;
+  /** Medals are the game telling you that was good: icon, name, and a tick. */
+  const medal = (id: MedalId) => {
+    stats.medals[id] = (stats.medals[id] ?? 0) + 1;
+    hud.medal(id);
+    // several medals can land on one kill: one tick, not a pile of them
+    if (game.t - lastMedal > 0.08) sfx('medal', undefined, 1, 0.04);
+    lastMedal = game.t;
   };
 
   /** `src` null: removed without credit (contact, reset, leaving). */
@@ -838,39 +855,32 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     stats.byType[e.def.id]++;
     stats.byWeapon[src.weapon]++;
 
-    const tags: string[] = [];
-    let pts = e.def.score;
-    let loud = big > 0;
+    let pts = Math.round(e.def.score * e.worth);
     if (crit) {
       pts += Math.round(e.def.score * 0.5);
-      tags.push('Core');
+      medal('core');
     }
     if (!player.onGround) {
       pts += 100;
-      tags.push('Airshot');
-      stats.airshots++;
+      medal('air');
     }
     if (p.distanceTo(player.pos) > 28) {
       pts += 50;
-      tags.push('Long shot');
+      medal('long');
     }
     // one rail slug through several bodies: rare, so it pays big
     const sameShot = (game.shotKills.get(src.shot) ?? 0) + 1;
     game.shotKills.set(src.shot, sameShot);
     if (sameShot >= 2 && src.weapon === 'rail') {
       pts += 400 * (sameShot - 1);
-      tags.push(sameShot === 2 ? 'Collateral' : `Collateral ×${sameShot}`);
-      if (sameShot === 2) stats.collaterals++;
-      loud = true;
+      medal('collateral');
     }
     // kills close together in time
     game.multi = stats.time - game.lastKill < MULTI_WINDOW ? game.multi + 1 : 1;
     game.lastKill = stats.time;
     if (game.multi >= 2) {
       pts += MULTI_PTS[game.multi] ?? 200 * (game.multi - 1);
-      tags.push(multiName(game.multi));
-      stats.bestMulti = Math.max(stats.bestMulti, game.multi);
-      if (game.multi >= 3) loud = true;
+      medal(game.multi === 2 ? 'double' : game.multi === 3 ? 'triple' : game.multi === 4 ? 'quad' : 'multi');
     }
 
     // the chain sets the multiplier
@@ -893,10 +903,13 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     } else if (Math.random() < e.def.drop) dropPower(p);
     if (big === 2) dropPower(tmp.copy(p).add(tmp2.set(2, 0, 0)));
     if (game.powers.leech > 0) player.hp = Math.min(100, player.hp + 6);
-    if (tags.length) hud.feed(tags.join(' · '), total, loud);
+    hud.points(total);
 
     // the last kill of a wave lands in slow motion
-    if (game.inWave && enemies.length === 0 && game.queue.length === 0) game.slowmo = big === 2 ? 1.4 : 0.6;
+    if (game.inWave && enemies.length === 0 && game.queue.length === 0) {
+      game.slowmo = big === 2 ? 1.9 : 1.1;
+      sfx('slowmo');
+    }
   };
 
   const damageEnemy = (e: Enemy, dmg: number, crit: boolean, src: Src) => {
@@ -972,10 +985,6 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     (flash.material as THREE.MeshBasicMaterial).opacity = 1;
     flash.scale.setScalar((def.id === 'shotgun' ? 2.2 : def.id === 'blaster' ? 1 : 1.6) * (k > 1 ? 1.5 : 1));
     sfx(def.sound, undefined, 1, 0.05);
-    if (game.helpShown) {
-      game.helpShown = false;
-      hud.hideHelp();
-    }
     const o = camera.position.clone();
     const base = forward();
     const from = muzzleWorld();
@@ -1131,7 +1140,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       hp: def.hp * bossScale, shield, cool: 1.2 + Math.random() * 1.5, flash: 0, shieldFlash: 0, rise: 0,
       seed: Math.random() * 10, weaveDir: Math.random() < 0.5 ? -1 : 1, stuck: 0,
       lastPos: g.position.clone(), contactCool: 0,
-      parts, maxHp: def.hp * bossScale, maxShield: Math.max(shield, 1), phase: 0, ringT: 3, summonT: BOSS.summonEvery,
+      parts, maxHp: def.hp * bossScale, maxShield: Math.max(shield, 1), worth: shielded ? SHIELDED_SCORE : 1, phase: 0, ringT: 3, summonT: BOSS.summonEvery,
     });
     if (id === 'boss') {
       game.bossName = def.label;
@@ -1164,7 +1173,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       e.phase = phase;
       e.shield = e.maxShield = BOSS.regenShield;
       if (e.shieldMesh) e.shieldMesh.visible = true;
-      hud.banner(`${e.def.label} · phase ${phase + 1}`, 1400, phase === 1 ? 'It calls the swarm' : 'Faster rings');
+      hud.banner(`${e.def.label} · phase ${phase + 1}`, 1400);
       sfx('wave');
       burst(p, 80, 9, 2);
       e.ringT = 1.2;
@@ -1202,7 +1211,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
       const e = enemies[i];
       const def = e.def;
       const p = e.g.position;
-      const speedK = 1 + game.wave * 0.04;
+      const speedK = RAMP.speed(game.wave);
       e.rise = Math.min(1, e.rise + dt * 1.4);
       const under = groundAt(p.x, p.z, p.y, def.r * 0.5);
       const hoverY = under + def.hover + Math.sin(game.t * 2 + e.seed) * (def.heavy ? 0.08 : 0.22);
@@ -1265,7 +1274,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
 
       // contact
       const cd = p.distanceTo(chest);
-      if (e.rise >= 1 && cd < def.r + 0.65 && e.contactCool <= 0) {
+      if (e.rise >= 1 && cd < def.r + 0.65 && e.contactCool <= 0 && game.powers.ghost <= 0) {
         hurtPlayer(def.contact);
         if (def.heavy) {
           e.contactCool = 1;
@@ -1286,7 +1295,12 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
           const from = tmp.set(p.x, p.y + def.coreY, p.z).clone();
           if (losClear(from, chest)) {
             e.cool = Math.max(1.1, def.ranged.every - game.wave * 0.08);
-            const aim = chest.clone().sub(from).normalize();
+            // aim ahead of a moving target, more so every wave
+            const eta = (from.distanceTo(chest) / (def.ranged.speed + game.wave * 0.35)) * RAMP.lead(game.wave);
+            const aim = chest.clone().sub(from);
+            aim.x += player.vel.x * eta;
+            aim.z += player.vel.z * eta;
+            aim.normalize();
             for (let k = 0; k < def.ranged.count; k++) {
               const off = (k - (def.ranged.count - 1) / 2) * def.ranged.spread;
               const v = aim.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), off).multiplyScalar(def.ranged.speed + game.wave * 0.35);
@@ -1530,7 +1544,7 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
         hud.banner(WEAPONS[pk.kind].label, 1100);
       }
       sfx('pickup');
-      pk.timer = pk.respawn;
+      pk.timer = pk.respawn * (pk.kind === 'health' ? RAMP.healthWait(game.wave) : 1);
       pk.item.visible = false;
       ring(pk.x, pk.z, 1);
     }
@@ -1544,18 +1558,18 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
           const bonus = game.wave * 100;
           game.score += bonus;
           hud.feed(`Wave ${game.wave} cleared`, bonus);
-          player.hp = Math.min(100, player.hp + 20);
+          player.hp = Math.min(100, player.hp + RAMP.heal(game.wave));
           if (game.waveHits === 0) {
             // not touched all wave
             const flawless = game.wave * 150;
             game.score += flawless;
-            stats.flawless++;
-            hud.feed('Flawless', flawless, true);
-            hud.banner('Flawless', 1300, `Wave ${game.wave} without a hit`);
+            medal('flawless');
+            hud.points(flawless);
           }
         }
       }
-      game.waveTimer -= dt;
+      // the first wave waits until the controls have been shown
+      if (game.lesson >= LESSONS.length) game.waveTimer -= dt;
       if (game.waveTimer <= 0) {
         game.wave++;
         game.inWave = true;
@@ -1563,24 +1577,18 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
         game.queue = waveSpawns(game.wave);
         game.spawnTimer = 0;
         stats.waveAt.push(stats.time);
-        const intro = waveIntro(game.wave);
-        const boss = game.queue.some((q) => q.id === 'boss');
-        const swarm = !boss && game.queue.filter((q) => q.pack).length >= 6;
-        hud.banner(
-          boss ? `Wave ${game.wave} · boss` : swarm ? `Wave ${game.wave} · swarm` : `Wave ${game.wave}`,
-          intro ? 2600 : 1600,
-          intro ? `New · ${ENEMIES[intro].label} · ${ENEMIES[intro].blurb}` : swarm ? 'Packs from every side. Line them up' : '',
-        );
+        // just the number: what's coming is for the player to find out
+        hud.banner(`Wave ${game.wave}`, 1600);
         sfx('wave');
       }
     }
     if (game.queue.length > 0) {
       game.spawnTimer -= dt;
-      if (game.spawnTimer <= 0) {
+      if (game.spawnTimer <= 0 && enemies.length < MAX_ALIVE) {
         const next = game.queue.shift()!;
         if (next.pack) spawnPack(next.pack);
         else spawnEnemy(next.id, next.shielded);
-        game.spawnTimer = next.pack ? Math.max(0.6, 1.4 - game.wave * 0.05) : Math.max(0.3, 1.0 - game.wave * 0.06);
+        game.spawnTimer = RAMP.spawnGap(game.wave) * (next.pack ? 1.5 : 1);
       }
     }
 
@@ -1596,9 +1604,9 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i];
       d.life -= dt;
-      const spin = d.g.children[0];
-      spin.rotation.y += dt * 2.2;
-      spin.children.forEach((c, k) => (c.rotation.z += dt * (k % 2 ? -1.5 : 1.1) * (1 + k * 0.4)));
+      const face = d.g.children[0];
+      face.rotation.y = Math.atan2(player.pos.x - d.g.position.x, player.pos.z - d.g.position.z);
+      face.children[1].rotation.z += dt * 1.2;
       d.g.position.y = d.y + 1 + Math.sin(game.t * 3 + i) * 0.14;
       d.g.visible = d.life > 3 || Math.floor(d.life * 6) % 2 === 0;
       const near = Math.hypot(player.pos.x - d.g.position.x, player.pos.z - d.g.position.z) < 1.5 && Math.abs(player.pos.y - d.y) < 2;
@@ -1692,8 +1700,35 @@ void main() { gl_FragColor = vec4(gridShade(vW), 1.0); }`,
     fm.opacity = Math.max(0, fm.opacity - 0.25);
   };
 
+  /** Shows the controls one at a time; each moves on once you've done it. */
+  const teach = (dt: number) => {
+    if (game.lesson >= LESSONS.length) return;
+    if (game.lessonT === 0) hud.lesson(game.lesson);
+    game.lessonT += dt;
+    const held = (...codes: string[]) => codes.some((c) => keys.has(c));
+    const tried = [
+      () => held('KeyW', 'KeyA', 'KeyS', 'KeyD'),
+      () => Math.abs(player.yaw - lessonLook.yaw) + Math.abs(player.pitch - lessonLook.pitch) > 0.35,
+      () => game.firing || held(...FIRE_KEYS),
+    ][game.lesson]();
+    if (tried && !game.lessonDone) {
+      game.lessonDone = true;
+      hud.lessonDone();
+      game.lessonT = Math.max(game.lessonT, LESSON_MIN - 0.5); // a beat to see it tick
+    }
+    if (game.lessonT < (game.lessonDone ? LESSON_MIN : LESSON_MAX)) return;
+    game.lesson++;
+    game.lessonT = 0;
+    game.lessonDone = false;
+    lessonLook.yaw = player.yaw;
+    lessonLook.pitch = player.pitch;
+    if (game.lesson >= LESSONS.length) hud.lesson(null);
+  };
+  const lessonLook = { yaw: 0, pitch: 0 };
+
   const updateHud = (dt: number) => {
-    hud.set('wave', String(game.wave));
+    teach(dt);
+    hud.set('wave', String(Math.max(1, game.wave)));
     hud.set('left', String(enemies.length + game.queue.reduce((a, q) => a + (q.pack ?? 1), 0)));
     hud.set('score', game.score.toLocaleString('en-US'));
     hud.powers(game.powers);

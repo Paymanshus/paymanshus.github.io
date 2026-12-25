@@ -71,6 +71,10 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
     waves as data. Balance here. Waves introduce one enemy type each (1 drone,
     2 swarmer packs, 3 sentinels, 4 brute); every 5th of ten is a swarm wave,
     every 10th the Overseer boss alone; the cycle repeats harder after that.
+    `RAMP` holds the difficulty: damage, speed, aim lead, spawn gap, wave heal
+    and health respawn each move by one fixed step per wave.
+  - `icons.ts` power icons (one polygon source for the HUD and the 3D drops),
+    medals, and the launch lessons. Wave 1 waits until the lessons are done.
   - Scoring: the chain (kills without taking a hit; your own rocket doesn't
     count) sets the multiplier and pays a power drop every 10. Multi-kills
     within 1.1s, rail collaterals (kills from one shot id), airshots, core hits
