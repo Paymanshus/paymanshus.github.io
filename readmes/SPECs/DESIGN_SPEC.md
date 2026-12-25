@@ -191,28 +191,37 @@ index it (GSC, Nov 2026). Keep them quiet so the name stays the focus.
 
 ### Grid Arena (hidden game)
 
-- Entry is deliberate and unlabelled: hold on the floor (~0.8s) or press P,
-  desktop only. Nothing on the page advertises it; the hero copy is unchanged.
+- Entry on the home page is deliberate and unlabelled: hold on the floor
+  (~0.8s) or press P, desktop only. The game is an easter egg: the hero's copy
+  and buttons never change for it, on `/` or `/arena`.
+- `/experience` has an Arena pill left of the mode toggle, invisible until the
+  mouse crosses that area (or it gets keyboard focus).
 - Black and red only. Hierarchy comes from geometry, not colour: tall pillars
   are hollow red edges; blocks you can stand on carry a dark-red fill and an
   inset outline on top; enemies gain faces as they gain threat (tetrahedron
   swarmer, icosahedron drone, octahedron sentinel, dodecahedron brute); shields
-  are a faint geodesic shell; health is the only solid red shape.
+  are a faint geodesic shell; solid red is kept for health and power icons.
 - HUD reuses the site's mono uppercase labels; the shield bar is a hollow,
   segmented version of the HP bar; each weapon has its own crosshair shape.
 - The Overseer boss is the top of that ladder: a geodesic (detail-1) icosahedron
   with a counter-spinning octahedron shell, three orbiting plates and a solid
   core hanging underneath (its weak spot). Its bar is the only wide bar, top
   centre, with the same hollow segmented strip for its shield.
-- Power drops each get their own spinning line shape over a vertical beacon:
-  nested triangles (triple damage), cube in an icosahedron (invulnerable),
-  stacked chevrons (haste), ring around a solid core (leech). Active powers
-  stack as thin bars above the weapon; invulnerable pulses a red frame.
+- Power drops are solid red icons (three rounds, half-cut shield, bolt, blood
+  drop, ghost) on a dark hexagon plate that always faces the player, inside a
+  turning hexagon and a column of light. The same icon sits by the power's bar
+  above the weapon; invulnerable pulses a red frame.
+- Medals (`icons.ts`): hexagon badges that stamp in below the crosshair, name
+  underneath. Common ones are red line on black; rare ones (quad and up,
+  collateral, flawless) are struck solid red with a black drawing.
+- Controls are taught with drawings, one at a time: move, aim, shoot. The rest
+  is in the pause menu. Banners never say what a wave contains.
 - Chain meter, top centre: a big Space Grotesk number with the red multiplier
   and a thin bar to the next tier. It pops on a kill, jumps on a new tier and
   shakes red when a hit breaks it.
 - Scoreboard (hold Tab, and atop the pause menu): one mono table, "This run" vs
-  "Your best". End screen: big score, six stat cells, a red score-over-time
+  "Your best". End screen: the wave reached leads in red and larger than the score
+  and time survived, then six stat cells, a red score-over-time
   line with wave ticks (the one red idea), and grey kill bars with an outline
   glyph per enemy.
 

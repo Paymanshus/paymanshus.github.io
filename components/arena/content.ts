@@ -80,14 +80,15 @@ export const ROCKET = { speed: 32, radius: 4.8, selfDamage: 10, selfKnock: 15 };
 // ---------- power drops ----------
 // Enemies sometimes drop a power; a chain milestone always does. Powers stack
 // and run on their own timers, separate from the weapon you hold.
-export type PowerId = 'triple' | 'invuln' | 'haste' | 'leech';
+export type PowerId = 'triple' | 'invuln' | 'haste' | 'leech' | 'ghost';
 export type PowerDef = { id: PowerId; label: string; duration: number; weight: number; blurb: string };
 
 export const POWERS: Record<PowerId, PowerDef> = {
   triple: { id: 'triple', label: 'Triple damage', duration: 12, weight: 3, blurb: 'Every shot hits three times as hard' },
   invuln: { id: 'invuln', label: 'Invulnerable', duration: 8, weight: 2, blurb: 'Nothing hurts. Your chain is safe' },
-  haste: { id: 'haste', label: 'Haste', duration: 12, weight: 3, blurb: 'Faster feet, faster trigger' },
+  haste: { id: 'haste', label: 'Haste', duration: 18, weight: 3, blurb: 'Faster feet, faster trigger' },
   leech: { id: 'leech', label: 'Leech', duration: 15, weight: 2, blurb: 'Every kill heals you' },
+  ghost: { id: 'ghost', label: 'Ghost', duration: 12, weight: 2, blurb: 'Walk through enemies. Shots still hurt' },
 };
 export const POWER_DROP_LIFE = 14;
 export const MAX_DROPS = 3;
@@ -111,7 +112,6 @@ export type EnemyId = 'swarmer' | 'drone' | 'sentinel' | 'brute' | 'boss';
 export type EnemyDef = {
   id: EnemyId;
   label: string;
-  blurb: string;
   shape: 'tetra' | 'icosa' | 'octa' | 'dodeca' | 'boss';
   r: number;
   hp: number;
@@ -132,41 +132,60 @@ export type EnemyDef = {
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
   swarmer: {
-    id: 'swarmer', label: 'Swarmer', blurb: 'Fast, fragile, runs in packs. Line them up',
+    id: 'swarmer', label: 'Swarmer',
     shape: 'tetra', r: 0.42, hp: 1, speed: 7.5, hover: 0.7, contact: 8, score: 50, drop: 0.03, coreY: 0,
   },
   drone: {
-    id: 'drone', label: 'Drone', blurb: 'Hunts you down and rams',
+    id: 'drone', label: 'Drone',
     shape: 'icosa', r: 0.62, hp: 2, speed: 4.4, hover: 1.4, contact: 15, score: 100, drop: 0.06, coreY: 0,
   },
   sentinel: {
-    id: 'sentinel', label: 'Sentinel', blurb: 'Hangs back and fires bolts. Close the gap',
-    shape: 'octa', r: 0.85, hp: 3, speed: 2.8, hover: 2.6, contact: 10, score: 150, drop: 0.1, coreY: 0,
+    id: 'sentinel', label: 'Sentinel',
+    shape: 'octa', r: 0.85, hp: 3, speed: 2.8, hover: 2.6, contact: 10, score: 200, drop: 0.1, coreY: 0,
     ranged: { every: 2.3, damage: 10, speed: 14, spread: 0, count: 1, keep: 13 },
   },
   brute: {
-    id: 'brute', label: 'Brute', blurb: 'Shielded and heavy. Strip the shield, hit the core',
-    shape: 'dodeca', r: 1.3, hp: 12, speed: 2.0, hover: 1.3, contact: 25, score: 400, drop: 0.4, heavy: true, coreY: 1.05, core: true, shield: 6,
+    id: 'brute', label: 'Brute',
+    shape: 'dodeca', r: 1.3, hp: 12, speed: 2.0, hover: 1.3, contact: 25, score: 600, drop: 0.4, heavy: true, coreY: 1.05, core: true, shield: 6,
     ranged: { every: 3.2, damage: 8, speed: 12, spread: 0.12, count: 3, keep: 0 },
   },
   boss: {
-    id: 'boss', label: 'Overseer', blurb: 'Rings of bolts, calls in packs. Jump the rings, shoot the core underneath',
+    id: 'boss', label: 'Overseer',
     shape: 'boss', r: 2.4, hp: 140, speed: 1.5, hover: 4.2, contact: 30, score: 5000, drop: 1, heavy: true, coreY: -2.25, core: true, shield: 15,
     ranged: { every: 2.2, damage: 9, speed: 15, spread: 0.1, count: 3, keep: 17 },
   },
 };
 
 export const ENEMY_SHIELD = 3;
+/** A kill is worth this much more if the enemy spawned with an extra shield. */
+export const SHIELDED_SCORE = 1.5;
 // ringAim: height above your feet a ring arrives at. Low enough that a jump
 // (apex 1.4) clears it, high enough that standing still never does.
 export const BOSS = { ringEvery: [3.4, 2.8, 2.1], ringCount: [14, 18, 22], ringSpeed: 11, ringDamage: 9, ringAim: 0.5, summonEvery: 7, regenShield: 15 };
 
 export type Spawn = { id: EnemyId; shielded: boolean; pack?: number };
 
-/** The enemy type a wave introduces, if any (shown as a banner). */
-export function waveIntro(n: number): EnemyId | null {
-  return ({ 1: 'drone', 2: 'swarmer', 3: 'sentinel', 4: 'brute', 10: 'boss' } as Record<number, EnemyId>)[n] ?? null;
-}
+/**
+ * How a run gets harder: every number climbs by the same step each wave, from
+ * gentle to more than you can handle, with no jump at any one wave.
+ * `n` is the wave number, from 1.
+ */
+export const RAMP = {
+  /** Multiplies every hit you take. */
+  damage: (n: number) => Math.min(3, 1 + (n - 1) * 0.09),
+  /** Multiplies enemy speed. */
+  speed: (n: number) => Math.min(1.8, 1.04 + (n - 1) * 0.045),
+  /** How far enemies aim ahead of you: 0 at where you are, 1 at where you'll be. */
+  lead: (n: number) => Math.min(0.9, (n - 1) * 0.09),
+  /** Seconds between arrivals. */
+  spawnGap: (n: number) => Math.max(0.2, 1.1 - (n - 1) * 0.085),
+  /** Health you get back for clearing a wave. */
+  heal: (n: number) => Math.max(0, 20 - (n - 1) * 2),
+  /** Multiplies how long a health pad takes to come back. */
+  healthWait: (n: number) => Math.min(2.2, 1 + (n - 1) * 0.08),
+};
+/** Most enemies alive at once; the rest of the wave waits its turn. */
+export const MAX_ALIVE = 36;
 
 /**
  * What a wave spawns, in order. Types arrive one per wave (1 to 4); wave 5 of
@@ -193,10 +212,10 @@ export function waveSpawns(n: number): Spawn[] {
     add('drone', 2 + loop * 2);
   } else {
     const types = Math.min(4, n);
-    add('drone', 3 + Math.ceil(n * 0.8));
-    if (types >= 2) packs(1 + Math.floor(n / 3));
-    if (types >= 3) add('sentinel', 1 + Math.floor(n / 3));
-    if (types >= 4) add('brute', n < 7 ? 1 : 1 + Math.floor(n / 6));
+    add('drone', 2 + n);
+    if (types >= 2) packs(1 + Math.floor(n / 2.5));
+    if (types >= 3) add('sentinel', Math.floor((n - 1) / 2));
+    if (types >= 4) add('brute', Math.max(1, Math.floor(n / 3)));
   }
   // interleave so threats don't arrive grouped by type
   for (let i = out.length - 1; i > 0; i--) {

@@ -53,6 +53,11 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
   click sends a ring, a tap rings out on phones. On desktop (`pointer: fine`,
   width ≥ 900) a press-and-hold of ~0.8s on the floor, or the P key, launches
   the arena.
+- `hooks/useArena.ts`
+  Launches the arena over any page (desktop check, lazy download, teardown).
+  Used by the hero and by `ExperienceSection`, which has a hidden Arena button
+  left of the mode toggle, shown on hover or keyboard focus. `/arena` renders
+  the unchanged home hero with its own share card, canonical to `/`.
 - `components/arena/` (Grid Arena)
   A small arena FPS, `three.js`, loaded with `import()` only on launch (the
   hold starts the download). Phones never fetch it. `mountArena` takes the
@@ -66,6 +71,10 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
     waves as data. Balance here. Waves introduce one enemy type each (1 drone,
     2 swarmer packs, 3 sentinels, 4 brute); every 5th of ten is a swarm wave,
     every 10th the Overseer boss alone; the cycle repeats harder after that.
+    `RAMP` holds the difficulty: damage, speed, aim lead, spawn gap, wave heal
+    and health respawn each move by one fixed step per wave.
+  - `icons.ts` power icons (one polygon source for the HUD and the 3D drops),
+    medals, and the launch lessons. Wave 1 waits until the lessons are done.
   - Scoring: the chain (kills without taking a hit; your own rocket doesn't
     count) sets the multiplier and pays a power drop every 10. Multi-kills
     within 1.1s, rail collaterals (kills from one shot id), airshots, core hits
@@ -74,9 +83,10 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
   - Run stats (`RunStats` in `hud.ts`) feed the Tab scoreboard, the pause menu
     and the end screen; personal bests live in localStorage
     `grid-arena-records` (`grid-arena-best` still holds the best score).
-  - `audio.ts` all sounds synthesised with Web Audio and rendered offline into
-    buffers once at launch; played through a compressor + convolution reverb.
-    Currently the lab's "Heavy" set, a stand-in until the owner's sound test.
+  - `audio.ts` plays one small mp3 per effect from `public/arena/sfx/` (about
+    280 KB, fetched on launch intent) through a compressor + convolution
+    reverb. The owner picked every clip by ear; `components/arena/SOUNDS.md`
+    lists sources, prompts and licences. Levels live in `MIX`.
   - `hud.ts` HUD and menus as plain DOM, written only on change. The end
     screen's charts are inline SVG strings.
 

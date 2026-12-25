@@ -1,63 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import HorizonGrid, { type HorizonGridHandle } from './HorizonGrid';
-import type { ArenaHandle } from './arena/Arena';
+import { useArena } from '@/hooks/useArena';
 import { profileLinks } from '@/lib/site';
 
-// The arena is a desktop thing: it needs a mouse and a keyboard. Phones and
-// tablets get the grid only, and never download the game.
-function arenaAllowed() {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia('(pointer: fine)').matches &&
-    window.innerWidth >= 900
-  );
-}
-
-let arenaModule: Promise<typeof import('./arena/Arena')> | null = null;
-// A failed download is forgotten, so the next hold or P press tries again.
-const loadArena = () =>
-  (arenaModule ??= import('./arena/Arena').catch((err) => {
-    arenaModule = null;
-    throw err;
-  }));
-
-export default function HeroSection({ arena = false }: { arena?: boolean }) {
+export default function HeroSection() {
   const gridRef = useRef<HorizonGridHandle>(null);
-  const arenaRef = useRef<ArenaHandle | null>(null);
-  const launching = useRef(false);
-  const [canLaunch, setCanLaunch] = useState(false);
+  const { canLaunch, launch, preload } = useArena({
+    getPose: () => gridRef.current?.getPose(),
+    onStart: () => gridRef.current?.pause(),
+    onEnd: () => gridRef.current?.resume(),
+  });
 
-  const launch = useCallback(async () => {
-    if (launching.current || !arenaAllowed()) return;
-    launching.current = true;
-    try {
-      const { mountArena } = await loadArena();
-      const pose = gridRef.current?.getPose();
-      if (!pose) throw new Error('grid not ready');
-      gridRef.current?.pause();
-      arenaRef.current = mountArena({
-        pose,
-        onExit: () => {
-          arenaRef.current = null;
-          launching.current = false;
-          gridRef.current?.resume();
-        },
-      });
-    } catch {
-      launching.current = false;
-      gridRef.current?.resume();
-    }
-  }, []);
-
+  // P for play: the only keyboard way in. Nothing on the page mentions it.
   useEffect(() => {
-    const update = () => setCanLaunch(arenaAllowed());
-    update();
-    window.addEventListener('resize', update);
-    // P for play: the only keyboard way in.
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'KeyP' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
@@ -65,11 +24,7 @@ export default function HeroSection({ arena = false }: { arena?: boolean }) {
       void launch();
     };
     window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.removeEventListener('keydown', onKey);
-      arenaRef.current?.destroy();
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, [launch]);
 
   const name = 'PAYMANSHU SHARMA';
@@ -99,7 +54,7 @@ export default function HeroSection({ arena = false }: { arena?: boolean }) {
           ref={gridRef}
           canLaunch={canLaunch}
           onLaunch={() => void launch()}
-          onIntent={() => void loadArena().catch(() => {})}
+          onIntent={preload}
         />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_10%,transparent_0%,transparent_42%,rgba(0,0,0,0.45)_76%,rgba(0,0,0,0.9)_100%)]" />
       </div>
@@ -179,31 +134,6 @@ export default function HeroSection({ arena = false }: { arena?: boolean }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.7 }}
           >
-            {arena ? (
-              <div className="flex flex-wrap items-center gap-6">
-                {canLaunch ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => void launch()}
-                      className="group relative overflow-hidden border border-brand-red/50 px-6 py-3 font-mono text-sm uppercase tracking-widest transition-colors duration-300 hover:border-brand-red"
-                    >
-                      <div className="absolute inset-0 translate-y-full bg-brand-red/10 transition-transform duration-300 ease-out group-hover:translate-y-0" />
-                      <span className="relative z-10 flex items-center gap-2">
-                        <span className="text-brand-red">&gt;</span> Play Grid Arena
-                      </span>
-                    </button>
-                    <span className="font-mono text-xs uppercase tracking-[0.24em] text-text-secondary/80">
-                      or press P · Esc for controls
-                    </span>
-                  </>
-                ) : (
-                  <p className="font-mono text-xs uppercase tracking-[0.24em] text-text-secondary">
-                    Grid Arena needs a keyboard and a bigger screen. Open this link on a laptop.
-                  </p>
-                )}
-              </div>
-            ) : (
             <div className="flex flex-wrap items-center gap-6">
               <Link
                 href="/experience"
@@ -224,7 +154,6 @@ export default function HeroSection({ arena = false }: { arena?: boolean }) {
                 Read Thoughts
               </Link>
             </div>
-            )}
           </motion.div>
         </div>
       </div>

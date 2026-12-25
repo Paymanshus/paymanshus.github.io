@@ -4,6 +4,7 @@
  */
 
 import { ENEMIES, POWERS, WEAPONS, type EnemyId, type PowerId, type WeaponId } from './content';
+import { LESSONS, MEDALS, medalSvg, powerSvg, type MedalId } from './icons';
 import { SETTING_RANGES, type ArenaSettings } from './settings';
 
 export type Hud = ReturnType<typeof createHud>;
@@ -19,10 +20,7 @@ export type RunStats = {
   shotsHit: number;
   bestChain: number;
   time: number;
-  collaterals: number;
-  bestMulti: number;
-  airshots: number;
-  flawless: number;
+  medals: Partial<Record<MedalId, number>>;
   powers: number;
   byType: Record<EnemyId, number>;
   byWeapon: Record<WeaponId, number>;
@@ -36,7 +34,7 @@ export type Records = { score: number; wave: number; kills: number; chain: numbe
 
 export const newStats = (): RunStats => ({
   score: 0, wave: 0, kills: 0, hitsTaken: 0, damageTaken: 0, shots: 0, shotsHit: 0, bestChain: 0, time: 0,
-  collaterals: 0, bestMulti: 0, airshots: 0, flawless: 0, powers: 0,
+  medals: {}, powers: 0,
   byType: { swarmer: 0, drone: 0, sentinel: 0, brute: 0, boss: 0 },
   byWeapon: { blaster: 0, shotgun: 0, rocket: 0, rail: 0 },
   timeline: [0],
@@ -47,8 +45,6 @@ const n = (v: number) => Math.round(v).toLocaleString('en-US');
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const acc = (s: RunStats) => (s.shots ? `${Math.round((s.shotsHit / s.shots) * 100)}%` : '—');
 const kph = (s: RunStats) => (s.hitsTaken ? (s.kills / s.hitsTaken).toFixed(1) : s.kills ? '∞' : '—');
-const MULTI_NAME = ['', '', 'Double', 'Triple', 'Quad'];
-export const multiName = (k: number) => (MULTI_NAME[k] ? `${MULTI_NAME[k]} kill` : `Multi ×${k}`);
 
 // Small outline glyphs, one per enemy: the same face-count hierarchy as the 3D shapes.
 const GLYPH: Record<EnemyId, string> = {
@@ -137,13 +133,18 @@ export function createHud(root: HTMLElement) {
   </div>
   <div class="arena-br">
     <div class="arena-powers">${powerIds
-      .map((id) => `<div data-power="${id}"><span>${POWERS[id].label}</span><div class="arena-bar"><i></i></div></div>`)
+      .map((id) => `<div data-power="${id}"><span>${POWERS[id].label}${powerSvg(id)}</span><div class="arena-bar"><i></i></div></div>`)
       .join('')}</div>
     <b data-k="weapon">Blaster</b><div class="arena-bar arena-timer"><i data-k="wBar"></i></div>
   </div>
   <div class="arena-feed" data-k="feed"></div>
   <div class="arena-banner"><span data-k="banner"></span><small data-k="bannerSub"></small></div>
-  <div class="arena-help" data-k="help">WASD move · mouse or arrows aim · click, right shift or F fire · space jump · hold tab scores · esc menu</div>
+  <div class="arena-points" data-k="points"></div>
+  <div class="arena-medals" data-k="medals"></div>
+  <div class="arena-lesson" data-k="lesson">
+    ${LESSONS.map((l) => `<div class="arena-lesson-step"><div class="arena-lesson-art">${l.art}</div><b>${l.label}</b></div>`).join('')}
+    <div class="arena-lesson-pips">${LESSONS.map(() => '<i></i>').join('')}</div>
+  </div>
   <div class="arena-lockhint">Click to aim with the mouse · or play on keys alone</div>
   <div class="arena-tab" data-board></div>
 </div>
@@ -192,7 +193,7 @@ export function createHud(root: HTMLElement) {
     chain: el('chain'), mult: el('mult'), chainBar: el('chainBar'), chainBox: el('chainBox'),
     boss: el('boss'), bossName: el('bossName'), bossBar: el('bossBar'), bossSh: el('bossSh'),
     hp: el('hp'), hpBar: el('hpBar'), sh: el('sh'), shBar: el('shBar'),
-    weapon: el('weapon'), wBar: el('wBar'), feed: el('feed'), banner: el('banner'), bannerSub: el('bannerSub'), help: el('help'),
+    weapon: el('weapon'), wBar: el('wBar'), feed: el('feed'), banner: el('banner'), bannerSub: el('bannerSub'), points: el('points'), medals: el('medals'), lesson: el('lesson'),
     sound: el('sound'), overBody: el('overBody'),
     sensVal: el('sensVal'), turnVal: el('turnVal'), volumeVal: el('volumeVal'),
   };
@@ -223,6 +224,8 @@ export function createHud(root: HTMLElement) {
 
   let bannerTimer = 0;
   let hitTimer = 0;
+  let pointsTimer = 0;
+  let pointsSum = 0;
 
   return {
     set,
@@ -258,6 +261,7 @@ export function createHud(root: HTMLElement) {
       set('mult', `×${mult}`);
       width('chainBar', frac * 100);
       els.chainBox.dataset.live = count > 0 ? 'yes' : 'no';
+      els.chainBox.dataset.mult = String(mult);
       if (event === 'up') retrigger(els.chainBox, 'pop');
       if (event === 'tier') retrigger(els.chainBox, 'tier');
       if (event === 'broken') retrigger(els.chainBox, 'broken');
@@ -305,8 +309,53 @@ export function createHud(root: HTMLElement) {
         hurtEl.style.opacity = '0';
       });
     },
-    hideHelp() {
-      els.help.classList.add('out');
+    /** Points just earned, added up while kills keep coming. */
+    points(v: number) {
+      pointsSum += v;
+      els.points.textContent = `+${n(pointsSum)}`;
+      els.points.classList.add('on');
+      retrigger(els.points, 'pop');
+      window.clearTimeout(pointsTimer);
+      pointsTimer = window.setTimeout(() => {
+        els.points.classList.remove('on');
+        pointsSum = 0;
+      }, 1300);
+    },
+    /** Strike a medal. A repeat counts up; a better one in its slot replaces it. */
+    medal(id: MedalId) {
+      const m = MEDALS[id];
+      const slot = m.slot ?? id;
+      let e = els.medals.querySelector<HTMLElement>(`[data-slot="${slot}"]:not(.out)`);
+      const count = e && e.dataset.id === id ? Number(e.dataset.count) + 1 : 1;
+      if (!e) {
+        e = document.createElement('div');
+        e.dataset.slot = slot;
+        els.medals.append(e);
+        while (els.medals.children.length > 5) els.medals.firstElementChild?.remove();
+      }
+      const node = e;
+      node.dataset.id = id;
+      node.dataset.count = String(count);
+      node.innerHTML = `${medalSvg(id)}<span>${m.label}${count > 1 ? ` <b>×${count}</b>` : ''}</span>`;
+      retrigger(node, 'struck');
+      window.clearTimeout(Number(node.dataset.timer));
+      node.dataset.timer = String(
+        window.setTimeout(() => {
+          node.classList.add('out');
+          window.setTimeout(() => node.remove(), 400);
+        }, m.rare ? 2800 : 2000),
+      );
+    },
+    /** First-launch controls, one at a time. Null clears them. */
+    lesson(step: number | null) {
+      els.lesson.classList.remove('done');
+      if (step === null) delete els.lesson.dataset.step;
+      else els.lesson.dataset.step = String(step);
+      els.lesson.querySelectorAll('.arena-lesson-step').forEach((e, i) => e.classList.toggle('on', i === step));
+      els.lesson.querySelectorAll('.arena-lesson-pips i').forEach((e, i) => e.classList.toggle('on', step !== null && i <= step));
+    },
+    lessonDone() {
+      els.lesson.classList.add('done');
     },
     /** Fill the scoreboard (Tab overlay and pause menu). */
     board(s: RunStats, r: Records) {
@@ -325,25 +374,26 @@ export function createHud(root: HTMLElement) {
         ['Accuracy', acc(s)],
         ['K / hit', kph(s)],
         ['Damage taken', n(s.damageTaken)],
-        ['Time', clock(s.time)],
+        ['Powers', String(s.powers)],
       ];
-      const high: string[] = [];
-      if (s.collaterals) high.push(`Collaterals <b>${s.collaterals}</b>`);
-      if (s.bestMulti > 1) high.push(`Best multi <b>${multiName(s.bestMulti)}</b>`);
-      if (s.airshots) high.push(`Air kills <b>${s.airshots}</b>`);
-      if (s.flawless) high.push(`Flawless waves <b>${s.flawless}</b>`);
-      if (s.powers) high.push(`Powers <b>${s.powers}</b>`);
+      const medals = (Object.keys(MEDALS) as MedalId[])
+        .filter((id) => s.medals[id])
+        .map((id) => `<li>${medalSvg(id)}<span>${MEDALS[id].label}</span><b>×${s.medals[id]}</b></li>`)
+        .join('');
       els.overBody.innerHTML = `
-<div class="arena-over-head">
-  <div><h2>Signal lost</h2><p class="arena-over-sub">Wave ${s.wave} · ${clock(s.time)} survived${bests.length ? ` · <span class="arena-new">New best ${bests.join(', ')}</span>` : ''}</p></div>
-  <div class="arena-over-score"><span>Score</span><b>${n(s.score)}</b><small>Best ${n(r.score)}</small></div>
+<div class="arena-over-head"><h2>Signal lost</h2>${bests.length ? `<span class="arena-new">New best ${bests.join(', ')}</span>` : ''}</div>
+<div class="arena-over-big">
+  <div class="wave"><span>Wave</span><b>${s.wave}</b><small>Best ${r.wave}</small></div>
+  <div><span>Score</span><b>${n(s.score)}</b><small>Best ${n(r.score)}</small></div>
+  <div><span>Survived</span><b>${clock(s.time)}</b></div>
 </div>
 <div class="arena-over-cells">${cells.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
 <div class="arena-over-charts">
   <figure><figcaption>Score over time</figcaption>${scoreChart(s)}</figure>
   <figure><figcaption>Kills by enemy</figcaption><div class="arena-kills">${killBars(s)}</div></figure>
 </div>
-<p class="arena-over-line">${weapons ? `Kills by weapon · ${weapons}` : ''}${high.length ? `<br />${high.join(' · ')}` : ''}</p>`;
+${medals ? `<ul class="arena-over-medals" aria-label="Medals">${medals}</ul>` : ''}
+<p class="arena-over-line">${weapons ? `Kills by weapon · ${weapons}` : ''}</p>`;
     },
     on(act: string, fn: () => void) {
       root.querySelectorAll(`[data-act="${act}"]`).forEach((b) => b.addEventListener('click', fn));
