@@ -87,6 +87,11 @@ The home route is a no-scroll hero state. The experience, cooking and thoughts r
     280 KB, fetched on launch intent) through a compressor + convolution
     reverb. The owner picked every clip by ear; `components/arena/SOUNDS.md`
     lists sources, prompts and licences. Levels live in `MIX`.
+  - `music.ts` crossfades two looping tracks from `public/arena/music/` (about
+    1 MB, fetched only when music is on): `fight` restarts with each wave,
+    `calm` covers menus and breaks. Loop points live in `TRACKS`. Explosions
+    dip the music. Music and Sounds have separate switches in the pause menu,
+    saved with the other settings; `M` mutes or restores both.
   - `hud.ts` HUD and menus as plain DOM, written only on change. The end
     screen's charts are inline SVG strings.
 

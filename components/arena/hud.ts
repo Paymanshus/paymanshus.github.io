@@ -5,7 +5,7 @@
 
 import { ENEMIES, POWERS, WEAPONS, type EnemyId, type PowerId, type WeaponId } from './content';
 import { LESSONS, MEDALS, medalSvg, powerSvg, type MedalId } from './icons';
-import { SETTING_RANGES, type ArenaSettings } from './settings';
+import { SETTING_RANGES, type ArenaSettings, type SliderKey, type SwitchKey } from './settings';
 
 export type Hud = ReturnType<typeof createHud>;
 
@@ -161,12 +161,16 @@ export function createHud(root: HTMLElement) {
         <dt>Jump</dt><dd><kbd>Space</kbd></dd>
         <dt>Scores</dt><dd>Hold <kbd>Tab</kbd></dd>
         <dt>Pause</dt><dd><kbd>Esc</kbd> · resume <kbd>Esc</kbd> or <kbd>Enter</kbd></dd>
-        <dt>Sound</dt><dd><kbd>M</kbd> · <b data-k="sound">on</b></dd>
+        <dt>Mute all</dt><dd><kbd>M</kbd></dd>
       </dl>
       <div class="arena-settings">
         <label><span>Mouse sensitivity <b data-k="sensVal">1.00</b></span><input type="range" data-set="sens" /></label>
         <label><span>Arrow turn speed <b data-k="turnVal">1.00</b></span><input type="range" data-set="turn" /></label>
         <label><span>Volume <b data-k="volumeVal">80</b></span><input type="range" data-set="volume" /></label>
+        <div class="arena-switches">
+          <button type="button" role="switch" data-switch="music">Music<b></b></button>
+          <button type="button" role="switch" data-switch="sounds">Sounds<b></b></button>
+        </div>
         <small>Trackpad? Turn sensitivity up, or aim with the arrow keys.</small>
       </div>
     </div>
@@ -194,7 +198,7 @@ export function createHud(root: HTMLElement) {
     boss: el('boss'), bossName: el('bossName'), bossBar: el('bossBar'), bossSh: el('bossSh'),
     hp: el('hp'), hpBar: el('hpBar'), sh: el('sh'), shBar: el('shBar'),
     weapon: el('weapon'), wBar: el('wBar'), feed: el('feed'), banner: el('banner'), bannerSub: el('bannerSub'), points: el('points'), medals: el('medals'), lesson: el('lesson'),
-    sound: el('sound'), overBody: el('overBody'),
+    overBody: el('overBody'),
     sensVal: el('sensVal'), turnVal: el('turnVal'), volumeVal: el('volumeVal'),
   };
   const cross = root.querySelector('.arena-cross') as HTMLElement;
@@ -398,12 +402,12 @@ ${medals ? `<ul class="arena-over-medals" aria-label="Medals">${medals}</ul>` : 
     on(act: string, fn: () => void) {
       root.querySelectorAll(`[data-act="${act}"]`).forEach((b) => b.addEventListener('click', fn));
     },
-    /** Wire the pause-menu sliders. `fn` gets every change; labels update here. */
+    /** Wire the pause-menu sliders and switches. `fn` gets every change; labels update here. */
     settings(s: ArenaSettings, fn: (s: ArenaSettings) => void) {
-      const label = (k: keyof ArenaSettings) =>
-        set(`${k}Val` as `${keyof ArenaSettings}Val`, k === 'volume' ? String(Math.round(s[k] * 100)) : s[k].toFixed(2));
+      const label = (k: SliderKey) =>
+        set(`${k}Val` as `${SliderKey}Val`, k === 'volume' ? String(Math.round(s[k] * 100)) : s[k].toFixed(2));
       root.querySelectorAll<HTMLInputElement>('input[data-set]').forEach((input) => {
-        const k = input.dataset.set as keyof ArenaSettings;
+        const k = input.dataset.set as SliderKey;
         const r = SETTING_RANGES[k];
         Object.assign(input, { min: String(r.min), max: String(r.max), step: String(r.step), value: String(s[k]) });
         label(k);
@@ -412,6 +416,20 @@ ${medals ? `<ul class="arena-over-medals" aria-label="Medals">${medals}</ul>` : 
           label(k);
           fn(s);
         });
+      });
+      root.querySelectorAll<HTMLElement>('[data-switch]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const k = b.dataset.switch as SwitchKey;
+          s[k] = !s[k];
+          fn(s);
+        }),
+      );
+    },
+    switches(s: ArenaSettings) {
+      root.querySelectorAll<HTMLElement>('[data-switch]').forEach((b) => {
+        const on = s[b.dataset.switch as SwitchKey];
+        b.setAttribute('aria-checked', String(on));
+        (b.querySelector('b') as HTMLElement).textContent = on ? 'On' : 'Off';
       });
     },
   };

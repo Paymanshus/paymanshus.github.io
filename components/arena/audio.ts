@@ -92,17 +92,18 @@ type PlayOptions = { pan?: number; gain?: number; rate?: number; vary?: number }
 
 export type ArenaAudio = {
   play: (name: SoundName, opts?: PlayOptions) => void;
-  setMuted: (m: boolean) => void;
+  setOn: (on: boolean) => void;
   setVolume: (v: number) => void;
-  muted: () => boolean;
   resume: () => void;
   close: () => void;
+  /** Where music joins in: after the effects' compressor, under the same volume. */
+  bus: { ac: AudioContext; out: AudioNode } | null;
 };
 
 export function createArenaAudio(): ArenaAudio {
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) {
-    return { play: () => {}, setMuted: () => {}, setVolume: () => {}, muted: () => true, resume: () => {}, close: () => {} };
+    return { play: () => {}, setOn: () => {}, setVolume: () => {}, resume: () => {}, close: () => {}, bus: null };
   }
   const ac = new Ctx();
   const master = ac.createGain();
@@ -129,7 +130,7 @@ export function createArenaAudio(): ArenaAudio {
   wetBus.connect(reverb).connect(comp);
 
   const clips = new Map<SoundName, { buffer: AudioBuffer; start: number }>();
-  let isMuted = false;
+  let isOn = true;
   // Sounds asked for before they were ready (the launch itself). They come in
   // partway through, so the launch still lands its hit with the dive.
   const early = new Map<SoundName, number>();
@@ -149,7 +150,7 @@ export function createArenaAudio(): ArenaAudio {
 
   function start(name: SoundName, opts: PlayOptions, late = 0) {
     const clip = clips.get(name);
-    if (!clip || isMuted || ac.state === 'closed' || late >= clip.buffer.duration) return;
+    if (!clip || !isOn || ac.state === 'closed' || late >= clip.buffer.duration) return;
     const src = ac.createBufferSource();
     src.buffer = clip.buffer;
     const vary = opts.vary ?? 0;
@@ -175,24 +176,24 @@ export function createArenaAudio(): ArenaAudio {
 
   const api: ArenaAudio = {
     play(name, opts = {}) {
-      if (isMuted || ac.state === 'closed') return;
+      if (!isOn || ac.state === 'closed') return;
       if (clips.has(name)) start(name, opts);
       else early.set(name, performance.now());
     },
-    setMuted(m) {
-      isMuted = m;
+    setOn(on) {
+      isOn = on;
     },
     setVolume(v) {
       // 0.8 on the slider = the 0.7 master the mix was balanced at.
       master.gain.value = Math.max(0, Math.min(1, v)) * 0.875;
     },
-    muted: () => isMuted,
     resume() {
       if (ac.state === 'suspended') ac.resume().catch(() => {});
     },
     close() {
       ac.close().catch(() => {});
     },
+    bus: { ac, out: master },
   };
   return api;
 }
