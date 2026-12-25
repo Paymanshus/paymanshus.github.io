@@ -28,7 +28,9 @@ export type SoundName =
   | 'jump'
   | 'land'
   | 'wave'
-  | 'launch';
+  | 'launch'
+  | 'slowmo'
+  | 'medal';
 
 const SR = 44100;
 
@@ -286,6 +288,23 @@ const RECIPES: Record<SoundName, Recipe> = {
       tone(c, d, { t0: 1.55, dur: 0.6, peak: 1.2, f0: 75, f1: 24 });
     },
   },
+  // time drags: a falling whoosh under the last kill of a wave
+  slowmo: {
+    dur: 1.5,
+    build: (c, out) => {
+      noise(c, out, { dur: 1.2, peak: 0.7, brown: true, type: 'bandpass', f0: 1400, f1: 90, q: 0.8, attack: 0.05 });
+      tone(c, out, { dur: 1.2, peak: 0.55, f0: 150, f1: 32, attack: 0.03 });
+      tone(c, out, { dur: 1.0, peak: 0.12, type: 'sawtooth', f0: 220, f1: 48, lp: 500, attack: 0.05 });
+    },
+  },
+  medal: {
+    dur: 0.35,
+    build: (c, out) => {
+      noise(c, out, { dur: 0.02, peak: 0.5, type: 'bandpass', f0: 3200, q: 2 });
+      tone(c, out, { dur: 0.25, peak: 0.12, type: 'triangle', f0: 1180 });
+      tone(c, out, { dur: 0.18, peak: 0.07, f0: 1770 });
+    },
+  },
 };
 
 // Per-sound mix level and how much goes to the reverb. Gains even out how loud
@@ -309,6 +328,8 @@ const MIX: Record<SoundName, { gain: number; wet: number }> = {
   land: { gain: 0.43, wet: 0.15 },
   wave: { gain: 0.38, wet: 0.4 },
   launch: { gain: 0.38, wet: 0.3 },
+  slowmo: { gain: 0.6, wet: 0.35 },
+  medal: { gain: 0.7, wet: 0.25 },
 };
 
 export type ArenaAudio = {

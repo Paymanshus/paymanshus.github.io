@@ -285,11 +285,12 @@
 /* chain: kills without taking a hit. Big number, multiplier, ticks to the next tier */
 .arena-chain { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--color-text-secondary); opacity: 0.45; transition: opacity 0.3s; }
 .arena-chain[data-live="yes"] { opacity: 1; }
-.arena-chain-label { font-size: 10px; letter-spacing: 0.4em; }
+.arena-chain-label { font-size: 11px; letter-spacing: 0.4em; }
 .arena-chain-row { display: flex; align-items: baseline; gap: 10px; }
-.arena-chain-row b { font-family: var(--font-sans); font-size: 34px; font-weight: 900; letter-spacing: -0.04em; line-height: 1; }
-.arena-chain-row em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--color-brand-red); }
-.arena-chain-bar { width: 120px; height: 3px; background: var(--color-border); }
+.arena-chain-row b { font-family: var(--font-sans); font-size: 60px; font-weight: 900; letter-spacing: -0.04em; line-height: 0.9; transition: font-size 0.2s; }
+.arena-chain-row em { font-style: normal; font-size: 22px; font-weight: 600; color: var(--color-brand-red); }
+.arena-chain:is([data-mult="3"], [data-mult="4"], [data-mult="5"]) .arena-chain-row b { font-size: 74px; text-shadow: 0 0 22px rgba(255, 42, 42, 0.55); }
+.arena-chain-bar { width: 200px; height: 4px; background: var(--color-border); }
 .arena-chain-bar i { display: block; height: 100%; background: var(--color-brand-red); transition: width 0.15s; }
 .arena-chain.pop .arena-chain-row b { animation: arena-pop 0.18s ease-out; }
 .arena-chain.tier .arena-chain-row { animation: arena-tier 0.5s ease-out; }
@@ -299,7 +300,7 @@
 @keyframes arena-broken { 0%, 66% { color: var(--color-brand-red); transform: translateX(-3px); } 33% { transform: translateX(3px); } }
 
 /* boss bar: wide, top centre, hollow shield strip under it */
-.arena-boss { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); width: min(520px, 46vw); display: none; flex-direction: column; gap: 6px; text-align: center; font-size: 11px; letter-spacing: 0.4em; color: var(--color-brand-red); }
+.arena-boss { position: absolute; left: 50%; top: 146px; transform: translateX(-50%); width: min(520px, 46vw); display: none; flex-direction: column; gap: 6px; text-align: center; font-size: 11px; letter-spacing: 0.4em; color: var(--color-brand-red); }
 .arena-boss.on { display: flex; }
 .arena-boss .arena-bar { height: 6px; }
 .arena-boss-sh { height: 4px; border: 1px solid #3a0c0c; }
@@ -309,6 +310,8 @@
 .arena-powers { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
 .arena-powers > div { display: none; font-size: 10px; letter-spacing: 0.24em; color: var(--color-brand-red); }
 .arena-powers > div[data-on="on"] { display: block; }
+.arena-powers span { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.arena-powers svg { width: 22px; height: 22px; }
 .arena-powers .arena-bar { margin-top: 5px; height: 2px; }
 .arena-powers .arena-bar i { transition: none; }
 .arena-powers > div.arena-blink { animation: arena-blink 0.3s steps(2) infinite; }
@@ -317,7 +320,7 @@
 .arena[data-powers~="triple"] .arena-cross { filter: drop-shadow(0 0 4px var(--color-brand-red)) drop-shadow(0 0 10px var(--color-brand-red)); }
 
 /* scoreboard: hold Tab in play; also at the top of the pause menu */
-.arena-tab { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); display: none; padding: 18px 22px; border: 1px solid var(--color-border); background: rgba(10, 10, 10, 0.92); }
+.arena-tab { position: absolute; left: 50%; top: 196px; transform: translateX(-50%); display: none; padding: 18px 22px; border: 1px solid var(--color-border); background: rgba(10, 10, 10, 0.92); }
 .arena[data-board="on"][data-state="play"] .arena-tab { display: block; }
 .arena-board { border-collapse: collapse; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 .arena-board th { padding: 0 9px 10px; font-weight: 400; font-size: 10px; letter-spacing: 0.14em; color: var(--color-text-secondary); text-align: right; border-bottom: 1px solid var(--color-border); }
@@ -329,17 +332,27 @@
 
 /* end of run */
 .arena-over { width: min(820px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow-y: auto; }
-.arena-over-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--color-border); }
-.arena-over-head h2 { margin: 0; }
-.arena-card p.arena-over-sub { margin: 8px 0 0; font-size: 11px; line-height: 1.6; }
-.arena-new { color: var(--color-brand-red); }
-.arena-over-score { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--color-text-secondary); }
-.arena-over-score b { font-family: var(--font-sans); font-size: 44px; font-weight: 900; letter-spacing: -0.04em; line-height: 1; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
-.arena-over-score small { font-size: 10px; letter-spacing: 0.2em; }
+.arena-over-head { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; }
+.arena-over .arena-over-head h2 { margin: 0; font-size: 22px; }
+/* the buttons stay in reach when the card is taller than the window */
+.arena-card.arena-over { padding-bottom: 0; }
+.arena-over .arena-ctas { position: sticky; bottom: 0; padding: 16px 0 24px; background: #0a0a0a; }
+.arena-new { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-brand-red); }
+/* the wave is what people remember, so it leads */
+.arena-over-big { display: grid; grid-template-columns: auto auto auto; justify-content: space-between; align-items: end; gap: 32px; padding: 12px 0 16px; border-bottom: 1px solid var(--color-border); }
+.arena-over-big div { display: flex; flex-direction: column; gap: 6px; font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--color-text-secondary); }
+.arena-over-big b { font-family: var(--font-sans); font-size: 52px; font-weight: 900; letter-spacing: -0.04em; line-height: 0.95; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.arena-over-big .wave b { font-size: 88px; line-height: 0.85; color: var(--color-brand-red); }
+.arena-over-big small { font-size: 10px; letter-spacing: 0.2em; }
+.arena-over-big div:not(:has(small)) { padding-bottom: 20px; }
+.arena-over-medals { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 12px 0; list-style: none; border-bottom: 1px solid var(--color-border); }
+.arena-over-medals li { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-text-secondary); }
+.arena-over-medals svg { width: 30px; height: 30px; }
+.arena-over-medals b { color: var(--color-text-primary); }
 .arena-over-cells { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--color-border); }
-.arena-over-cells div { display: flex; flex-direction: column; gap: 6px; padding: 16px 12px 16px 0; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-text-secondary); }
+.arena-over-cells div { display: flex; flex-direction: column; gap: 6px; padding: 12px 12px 12px 0; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-text-secondary); }
 .arena-over-cells b { font-family: var(--font-sans); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
-.arena-over-charts { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; padding: 20px 0; border-bottom: 1px solid var(--color-border); }
+.arena-over-charts { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; padding: 14px 0; border-bottom: 1px solid var(--color-border); }
 .arena-over-charts figure { margin: 0; }
 .arena-over-charts figcaption { margin-bottom: 12px; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--color-text-secondary); }
 .arena-chart { display: block; width: 100%; height: auto; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em; }
@@ -350,14 +363,51 @@
 .arena-kbar { height: 8px; }
 .arena-kbar i { display: block; height: 100%; background: #242424; border-right: 1px solid #8a8a8a; }
 .arena-none { font-size: 11px; color: var(--color-text-secondary); }
-.arena-card p.arena-over-line { margin: 16px 0 24px; font-size: 10px; letter-spacing: 0.16em; line-height: 2; }
+.arena-card p.arena-over-line { margin: 10px 0 0; font-size: 10px; letter-spacing: 0.16em; line-height: 2; }
 @media (max-width: 760px) { .arena-over-cells { grid-template-columns: repeat(3, 1fr); } .arena-over-charts { grid-template-columns: 1fr; } }
 .arena-banner { position: absolute; left: 0; right: 0; top: 30%; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; font-size: 13px; letter-spacing: 0.5em; color: var(--color-brand-red); opacity: 0; transition: opacity 0.4s; }
 .arena-banner small { font-size: 10px; letter-spacing: 0.22em; color: var(--color-text-primary); text-shadow: 0 0 6px #000; }
 .arena-banner small:empty { display: none; }
 .arena-banner.on { opacity: 1; }
-.arena-help { position: absolute; left: 0; right: 0; bottom: 100px; text-align: center; font-size: 10px; letter-spacing: 0.2em; color: var(--color-text-secondary); text-shadow: 0 0 6px #000, 0 0 2px #000; transition: opacity 0.6s; }
-.arena-help.out { opacity: 0; }
+/* controls, shown one at a time on launch */
+.arena-lesson { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 14px; opacity: 0; transition: opacity 0.3s; }
+.arena-lesson[data-step] { opacity: 1; }
+.arena-lesson-step { display: none; flex-direction: column; align-items: center; gap: 14px; animation: arena-rise 0.3s ease-out; }
+.arena-lesson-step.on { display: flex; }
+.arena-lesson-step > b { font-family: var(--font-sans); font-size: 26px; font-weight: 900; letter-spacing: -0.02em; text-shadow: 0 0 10px #000; }
+.arena-lesson-art { display: flex; align-items: center; gap: 18px; min-height: 92px; padding: 14px 22px; background: rgba(5, 5, 5, 0.72); border: 1px solid var(--color-border); transition: border-color 0.15s, box-shadow 0.15s; }
+.arena-lesson.done .arena-lesson-art { border-color: var(--color-brand-red); box-shadow: 0 0 18px rgba(255, 42, 42, 0.45); }
+.arena-lesson-art > i { font-style: normal; font-size: 10px; color: var(--color-text-secondary); }
+.arena-caps { text-align: center; line-height: 0; }
+.arena-caps kbd { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 2px; border: 1.5px solid var(--color-brand-red); background: #0a0a0a; color: var(--color-text-primary); font: 600 13px/1 var(--font-mono); letter-spacing: 0; }
+.arena-caps kbd.wide { width: auto; padding: 0 14px; font-size: 11px; letter-spacing: 0.1em; }
+.arena-mouse { width: 76px; height: 76px; fill: none; stroke: var(--color-text-primary); stroke-width: 2; }
+.arena-mouse .hot { stroke: var(--color-brand-red); stroke-width: 2.5; }
+.arena-mouse .fill { fill: var(--color-brand-red); stroke: none; }
+.arena-lesson-pips { display: flex; gap: 6px; }
+.arena-lesson-pips i { width: 18px; height: 3px; background: #3a0c0c; }
+.arena-lesson-pips i.on { background: var(--color-brand-red); }
+@keyframes arena-rise { from { opacity: 0; transform: translateY(8px); } }
+
+/* points just earned, and medals under them */
+.arena-points { position: absolute; left: calc(50% + 40px); top: calc(50% - 30px); font-size: 15px; font-weight: 600; letter-spacing: 0.06em; color: var(--color-text-primary); text-shadow: 0 0 6px #000; opacity: 0; transition: opacity 0.25s; }
+.arena-points.on { opacity: 1; }
+.arena-points.pop { animation: arena-pop 0.15s ease-out; }
+.arena-medals { position: absolute; left: 50%; top: 64%; transform: translateX(-50%); display: flex; gap: 18px; }
+.arena-medals > div { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 92px; text-align: center; font-size: 10px; letter-spacing: 0.1em; line-height: 1.4; color: var(--color-text-primary); text-shadow: 0 0 6px #000; transition: opacity 0.35s, transform 0.35s; }
+.arena-medals > div.struck .arena-medal-art { animation: arena-struck 0.28s ease-out; }
+.arena-medals > div.out { opacity: 0; transform: translateY(-10px); }
+.arena-medals b { color: var(--color-brand-red); }
+.arena-medal-art { width: 60px; height: 60px; fill: none; stroke: var(--color-brand-red); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.arena-medal-art .plate { fill: #0a0202; stroke-width: 1.6; }
+.arena-medal-art .f { fill: var(--color-brand-red); stroke: none; }
+.arena-medal-art .w { stroke-width: 4; }
+.arena-medal-art .k { stroke: #0a0202; stroke-width: 3; }
+.arena-medal-art.rare { stroke: #0a0202; filter: drop-shadow(0 0 8px rgba(255, 42, 42, 0.55)); }
+.arena-medal-art.rare .plate { fill: var(--color-brand-red); stroke: var(--color-brand-red); }
+.arena-medal-art.rare .f { fill: #0a0202; }
+.arena-medal-art.rare .k { stroke: var(--color-brand-red); }
+@keyframes arena-struck { from { transform: scale(1.9); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } }
 
 /* crosshair: one shape per weapon */
 .arena-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; }
@@ -406,7 +456,7 @@
 .arena-settings label span { display: flex; justify-content: space-between; }
 .arena-settings input[type="range"] { width: 100%; accent-color: var(--color-brand-red); cursor: pointer; }
 .arena-settings small { font-size: 11px; line-height: 1.6; color: var(--color-text-secondary); opacity: 0.8; }
-.arena-lockhint { position: absolute; left: 0; right: 0; top: calc(50% + 34px); text-align: center; font-size: 10px; letter-spacing: 0.2em; color: var(--color-text-secondary); text-shadow: 0 0 6px #000; opacity: 0; transition: opacity 0.4s; }
+.arena-lockhint { position: absolute; left: 0; right: 0; top: calc(50% + 44px); text-align: center; font-size: 10px; letter-spacing: 0.2em; color: var(--color-text-secondary); text-shadow: 0 0 6px #000; opacity: 0; transition: opacity 0.4s; }
 .arena[data-state="play"][data-locked="no"] .arena-lockhint { opacity: 1; }
 @media (max-width: 760px) { .arena-cols { grid-template-columns: 1fr; } }
 
