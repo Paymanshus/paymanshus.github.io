@@ -385,7 +385,7 @@ export function createHud(root: HTMLElement) {
         .map((id) => `<li>${medalSvg(id)}<span>${MEDALS[id].label}</span><b>×${s.medals[id]}</b></li>`)
         .join('');
       els.overBody.innerHTML = `
-<div class="arena-over-head"><h2>Signal lost</h2>${bests.length ? `<span class="arena-new">New best ${bests.join(', ')}</span>` : ''}</div>
+<div class="arena-over-head"><h2>Fin</h2>${bests.length ? `<span class="arena-new">New best ${bests.join(', ')}</span>` : ''}</div>
 <div class="arena-over-big">
   <div class="wave"><span>Wave</span><b>${s.wave}</b><small>Best ${r.wave}</small></div>
   <div><span>Score</span><b>${n(s.score)}</b><small>Best ${n(r.score)}</small></div>
