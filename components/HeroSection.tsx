@@ -48,7 +48,7 @@ export default function HeroSection() {
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden">
+    <div className="relative flex h-full w-full flex-col">
       <div className="fixed inset-0 z-0 bg-bg">
         <HorizonGrid
           ref={gridRef}
@@ -59,14 +59,14 @@ export default function HeroSection() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_10%,transparent_0%,transparent_42%,rgba(0,0,0,0.45)_76%,rgba(0,0,0,0.9)_100%)]" />
       </div>
 
-      <div className="relative z-10 flex h-full w-full flex-col justify-center pb-28 pt-24">
+      <div className="relative z-10 flex min-h-0 w-full flex-1 flex-col justify-center">
         <div className="max-w-5xl">
           <motion.h1
             aria-label={name}
             variants={container}
             initial="hidden"
             animate="show"
-            className="mb-8 flex flex-col items-start text-[clamp(3.1rem,10vw,9rem)] font-black uppercase leading-[0.84] tracking-[-0.085em] text-white [text-shadow:0_0_22px_rgba(255,42,42,0.16)] [-webkit-text-stroke:1px_rgba(255,42,42,0.2)]"
+            className="mb-7 flex flex-col items-start text-[clamp(2.5rem,min(6.5vw,12vh),5.75rem)] short:mb-4 tiny:mb-3 font-black uppercase leading-[0.84] tracking-[-0.085em] text-white [text-shadow:0_0_22px_rgba(255,42,42,0.16)] [-webkit-text-stroke:1px_rgba(255,42,42,0.2)]"
           >
             {nameLines.map((line) => (
               <span key={line} className="inline-flex max-w-full whitespace-nowrap">
@@ -87,7 +87,7 @@ export default function HeroSection() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.45, ease: 'easeOut' }}
-            className="mb-5 flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[0.72rem] uppercase tracking-[0.34em] text-brand-red/90 md:text-sm md:tracking-[0.42em]"
+            className="mb-5 flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[0.72rem] uppercase tracking-[0.2em] text-brand-red/90 sm:tracking-[0.34em] md:text-base md:tracking-[0.38em] short:mb-3 tiny:max-sm:hidden"
           >
             {descriptorSegments.map((segment, index) => (
               <span key={segment} className="flex items-center gap-x-3">
@@ -105,19 +105,19 @@ export default function HeroSection() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.55, ease: 'easeOut' }}
-            className="mb-10 max-w-xl"
+            className="mb-10 max-w-2xl short:mb-6 tiny:hidden"
           >
-            <p className="text-base leading-relaxed text-text-secondary md:text-lg">
+            <p className="text-base leading-relaxed text-text-primary/80 sm:text-lg md:text-2xl short:text-base">
               <a
                 href="https://xkcd.com/1838/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="transition-colors duration-700 hover:text-text-primary/80"
+                className="transition-colors duration-700 hover:text-text-primary"
               >
                 Stirring the pile until it starts looking right
               </a>
             </p>
-            <p className="mt-2 text-sm leading-relaxed text-text-secondary/70">
+            <p className="mt-2 text-sm leading-relaxed text-text-secondary md:text-base short:text-sm">
               PS: also open to quick chats, AI-agent first (check the{' '}
               <Link
                 href="/experience"
@@ -134,23 +134,19 @@ export default function HeroSection() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.7 }}
           >
-            <div className="flex flex-wrap items-center gap-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-stretch sm:gap-4">
               <Link
                 href="/experience"
-                className="group relative overflow-hidden border border-border px-6 py-3 font-mono text-sm uppercase tracking-widest transition-colors duration-300 hover:border-brand-red/50"
+                className="group glow-box flex items-center justify-center gap-3 whitespace-nowrap border border-brand-red bg-brand-red px-4 py-4 font-mono text-base font-bold uppercase tracking-wide text-bg transition-colors duration-300 hover:border-white hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:px-8 md:py-5 md:text-xl short:py-3 short:text-base"
               >
-                <div className="absolute inset-0 translate-y-full bg-brand-red/10 transition-transform duration-300 ease-out group-hover:translate-y-0" />
-                <span className="relative z-10 flex items-center gap-2">
-                  <span className="text-brand-red">&gt;</span> Initialize Experience
-                </span>
+                <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">&gt;</span>
+                Initialize Experience
               </Link>
 
               <Link
                 href="/thoughts"
-                className="group flex items-center gap-2 font-mono text-sm uppercase tracking-widest text-text-primary/90 transition-colors duration-300 hover:text-brand-red"
+                className="flex items-center justify-center whitespace-nowrap border border-white/25 bg-bg/60 px-4 py-3 font-mono text-sm uppercase tracking-widest text-text-primary/90 transition-colors duration-300 hover:border-brand-red hover:text-brand-red focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:px-7 md:text-base short:text-sm"
               >
-                {/* Touch screens have no hover to reveal the caret, so it stays on there. */}
-                <span className="-ml-4 text-brand-red opacity-0 transition-all duration-300 group-hover:ml-0 group-hover:opacity-100 pointer-coarse:ml-0 pointer-coarse:opacity-100">&gt;</span>
                 Read Thoughts
               </Link>
             </div>
@@ -165,7 +161,7 @@ export default function HeroSection() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.8, delay: 1.0 }}
-        className="absolute inset-x-0 bottom-6 z-10 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[0.6rem] uppercase tracking-[0.18em] text-text-secondary/60"
+        className="relative z-10 flex flex-wrap pb-6 pt-4 tiny:hidden gap-x-5 gap-y-1 font-mono text-[0.6rem] uppercase tracking-[0.18em] text-text-secondary/60"
       >
         {profileLinks.map((profile) => (
           <a
