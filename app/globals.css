@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Height steps for the home screen, which never scrolls and so has to fit. */
+@custom-variant short (@media (max-height: 640px));
+@custom-variant tiny (@media (max-height: 460px));
+
 @theme {
   --color-bg: #050505;
   --color-surface: #0a0a0a;
@@ -24,6 +28,12 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Home is one fixed screen: no scroll, no rubber-banding. */
+  html:has(.home-screen) {
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 }
 
