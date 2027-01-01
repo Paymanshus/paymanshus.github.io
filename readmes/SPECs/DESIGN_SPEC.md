@@ -209,8 +209,8 @@ index it (GSC, Nov 2026). Keep them quiet so the name stays the focus.
   centre, with the same hollow segmented strip for its shield.
 - Power drops are solid red icons (three rounds, half-cut shield, bolt, blood
   drop, ghost) on a dark hexagon plate that always faces the player, inside a
-  turning hexagon and a column of light. The same icon sits by the power's bar
-  above the weapon; invulnerable pulses a red frame.
+  turning hexagon and a column of light. While active, the same
+  icon sits on a big plate at the bottom centre with its seconds left; invulnerable pulses a red frame.
 - Medals (`icons.ts`): hexagon badges that stamp in below the crosshair, name
   underneath. Common ones are red line on black; rare ones (quad and up,
   collateral, flawless) are struck solid red with a black drawing.
