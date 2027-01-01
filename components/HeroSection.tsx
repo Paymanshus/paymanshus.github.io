@@ -134,19 +134,23 @@ export default function HeroSection() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.7 }}
           >
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-stretch sm:gap-4">
+            <div className="flex flex-wrap items-center gap-6">
               <Link
                 href="/experience"
-                className="group glow-box flex items-center justify-center gap-3 whitespace-nowrap border border-brand-red bg-brand-red px-4 py-4 font-mono text-base font-bold uppercase tracking-wide text-bg transition-colors duration-300 hover:border-white hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:px-8 md:py-5 md:text-xl short:py-3 short:text-base"
+                className="group relative overflow-hidden border border-border px-6 py-3 font-mono text-sm uppercase tracking-widest transition-colors duration-300 hover:border-brand-red/50"
               >
-                <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">&gt;</span>
-                Initialize Experience
+                <div className="absolute inset-0 translate-y-full bg-brand-red/10 transition-transform duration-300 ease-out group-hover:translate-y-0" />
+                <span className="relative z-10 flex items-center gap-2">
+                  <span className="text-brand-red">&gt;</span> Initialize Experience
+                </span>
               </Link>
 
               <Link
                 href="/thoughts"
-                className="flex items-center justify-center whitespace-nowrap border border-white/25 bg-bg/60 px-4 py-3 font-mono text-sm uppercase tracking-widest text-text-primary/90 transition-colors duration-300 hover:border-brand-red hover:text-brand-red focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:px-7 md:text-base short:text-sm"
+                className="group flex items-center gap-2 font-mono text-sm uppercase tracking-widest text-text-primary/90 transition-colors duration-300 hover:text-brand-red"
               >
+                {/* Touch screens have no hover to reveal the caret, so it stays on there. */}
+                <span className="-ml-4 text-brand-red opacity-0 transition-all duration-300 group-hover:ml-0 group-hover:opacity-100 pointer-coarse:ml-0 pointer-coarse:opacity-100">&gt;</span>
                 Read Thoughts
               </Link>
             </div>

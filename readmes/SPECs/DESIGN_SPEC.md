@@ -153,7 +153,7 @@ Face), which also feeds `sameAs` in `personJsonLd()`.
   `PAYMANSHU`
   `SHARMA`
   Sized `clamp(2.5rem, min(6.5vw, 12vh), 5.75rem)`: big enough to lead, small
-  enough that the CTAs below carry the weight.
+  enough that the lines below carry weight.
 - Descriptor line:
   `ML Engineer / Product Engineer`
 - Two intro lines in the UI sans (Space Grotesk), `max-w-xl`. No serif here.
@@ -164,10 +164,9 @@ Face), which also feeds `sameAs` in `personJsonLd()`.
   - `PS: also open to quick chats, AI-agent first (check the experience out)`
     (`text-sm md:text-base`, `text-text-secondary`), with `experience` linking to
     `/experience`.
-- Two CTAs, full width and stacked on phones:
-  `Initialize Experience` is the primary: solid `brand-red` with bold near-black
-  mono and `glow-box`, white on hover. The only solid red fill on the page.
-  `Read Thoughts` is the secondary: smaller, `white/25` outline, red on hover.
+- Two CTAs:
+  `Initialize Experience`
+  `Read Thoughts`
 - One fixed screen that never scrolls (`.home-screen` on the shell, `h-dvh`).
   Anything added must fit: the `short` (640px high) and `tiny` (460px high)
   variants in `globals.css` tighten the layout, and `tiny` drops the intro lines
@@ -178,8 +177,7 @@ Face), which also feeds `sameAs` in `personJsonLd()`.
 
 The intro line and profile row are there for search: without them home is ~40
 words with no outbound identity links, and Google crawled it but declined to
-index it (GSC, Nov 2026). Keep them quieter than the name and
-the primary CTA.
+index it (GSC, Nov 2026). Keep them quieter than the name.
 
 ### Background system
 
